@@ -1,7 +1,7 @@
 --============================================================
 --  SA HUB  —  Roblox 通用工具集
 --  Author : 零屿
---  Version: 1.1.2  (纯净液态玻璃版)
+--  Version: 1.1.3  (纯中文 · 完美隔离 · 液态滑块)
 --============================================================
 
 local Players          = game:GetService("Players")
@@ -93,7 +93,6 @@ local function glass(parent, radius, transparency)
     corner(f, radius or Theme.RADIUS)
     stroke(f, Color3.fromRGB(255, 255, 255), 0.2, 1.5)
 
-    -- 顶部亮面反光
     local sheen = new("Frame", {
         Size = UDim2.new(1, 0, 0.4, 0),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -186,7 +185,7 @@ new("TextLabel", {
     Position = UDim2.new(0, 0, 0, 56),
     BackgroundTransparency = 1,
     Font = Theme.font,
-    Text = "by 零屿",
+    Text = "作者：零屿",
     TextSize = 12,
     TextColor3 = Theme.subtext,
     TextXAlignment = Enum.TextXAlignment.Center,
@@ -205,6 +204,7 @@ local content = new("Frame", {
     BackgroundColor3 = Theme.mainBg,
     BackgroundTransparency = 0.9,
     BorderSizePixel = 0,
+    ClipsDescendants = true, -- 绝对隔离，超出部分裁剪
 }, win)
 corner(content, 12)
 stroke(content, Color3.fromRGB(255, 255, 255), 0.4, 1)
@@ -281,7 +281,7 @@ local function createTab(name, display)
 end
 
 --============================================================
--- 6. 控件工厂 (浅色系)
+-- 6. 控件工厂 (液态玻璃强化)
 --============================================================
 local function makeSection(parent, title)
     local row = new("Frame", {
@@ -324,15 +324,18 @@ local function makeToggle(parent, text, default, callback)
     local track = new("Frame", {
         Size = UDim2.new(0, 42, 0, 22),
         Position = UDim2.new(1, -56, 0.5, -11),
-        BackgroundColor3 = Color3.fromRGB(220, 220, 225),
+        BackgroundColor3 = Color3.fromRGB(210, 215, 225),
+        BackgroundTransparency = 0.3,
         BorderSizePixel = 0,
     }, row)
     corner(track, 11)
+    stroke(track, Color3.fromRGB(255, 255, 255), 0.2, 1)
 
     local knob = new("Frame", {
         Size = UDim2.new(0, 18, 0, 18),
         Position = UDim2.new(0, 2, 0.5, -9),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.1,
         BorderSizePixel = 0,
     }, track)
     corner(knob, 9)
@@ -341,10 +344,10 @@ local function makeToggle(parent, text, default, callback)
     local state = default or false
     local function apply(silent)
         if state then
-            tween(track, 0.18, { BackgroundColor3 = Theme.accent })
+            tween(track, 0.18, { BackgroundColor3 = Theme.accent, BackgroundTransparency = 0.2 })
             tween(knob, 0.18, { Position = UDim2.new(1, -20, 0.5, -9) })
         else
-            tween(track, 0.18, { BackgroundColor3 = Color3.fromRGB(220, 220, 225) })
+            tween(track, 0.18, { BackgroundColor3 = Color3.fromRGB(210, 215, 225), BackgroundTransparency = 0.3 })
             tween(knob, 0.18, { Position = UDim2.new(0, 2, 0.5, -9) })
         end
         if not silent and callback then
@@ -399,38 +402,51 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         TextXAlignment = Enum.TextXAlignment.Right,
     }, row)
 
+    -- 玻璃轨道
     local track = new("Frame", {
-        Size = UDim2.new(1, -28, 0, 6),
-        Position = UDim2.new(0, 14, 0, 36),
-        BackgroundColor3 = Color3.fromRGB(220, 220, 225),
+        Size = UDim2.new(1, -28, 0, 8),
+        Position = UDim2.new(0, 14, 0, 34),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.7,
         BorderSizePixel = 0,
     }, row)
-    corner(track, 3)
+    corner(track, 4)
+    stroke(track, Color3.fromRGB(255, 255, 255), 0.2, 1)
 
     local ratio0 = math.clamp((defVal - minVal) / (maxVal - minVal), 0, 1)
 
+    -- 液态填充
     local fill = new("Frame", {
         Size = UDim2.new(ratio0, 0, 1, 0),
         BackgroundColor3 = Theme.accent,
+        BackgroundTransparency = 0.2,
         BorderSizePixel = 0,
     }, track)
-    corner(fill, 3)
+    corner(fill, 4)
+    new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Theme.accent),
+            ColorSequenceKeypoint.new(1, Theme.accent2),
+        }),
+    }, fill)
 
+    -- 玻璃滑块
     local knob = new("Frame", {
-        Size = UDim2.new(0, 16, 0, 16),
-        Position = UDim2.new(ratio0, -8, 0.5, -8),
+        Size = UDim2.new(0, 18, 0, 18),
+        Position = UDim2.new(ratio0, -9, 0.5, -9),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.1,
         BorderSizePixel = 0,
         ZIndex = 2,
     }, track)
-    corner(knob, 8)
-    stroke(knob, Color3.fromRGB(0, 0, 0), 0.8, 1)
+    corner(knob, 9)
+    stroke(knob, Color3.fromRGB(255, 255, 255), 0, 1.5)
 
     local function setRatio(r, fire)
         r = math.clamp(r, 0, 1)
         local v = minVal + (maxVal - minVal) * r
         fill.Size = UDim2.new(r, 0, 1, 0)
-        knob.Position = UDim2.new(r, -8, 0.5, -8)
+        knob.Position = UDim2.new(r, -9, 0.5, -9)
         valLabel.Text = string.format("%.1f", v)
         if fire and callback then
             task.spawn(callback, v)
@@ -439,7 +455,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
 
     local dragging = false
     local hit = new("TextButton", {
-        Size = UDim2.new(1, 0, 0, 20),
+        Size = UDim2.new(1, 0, 0, 22),
         Position = UDim2.new(0, 0, 0, 28),
         BackgroundTransparency = 1,
         Text = "",
@@ -637,24 +653,24 @@ local function setESP(state)
 end
 
 --============================================================
--- 8. 页面组装
+-- 8. 页面组装（完全隔离）
 --============================================================
 local pageMain = createTab("main", "功能")
 
-makeSection(pageMain, "移动")
-makeSlider(pageMain, "WalkSpeed", 16, 300, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
-makeSlider(pageMain, "JumpPower", 50, 500, State.jump, function(v) State.jump = v; applyJumpPower(LP.Character) end)
-makeToggle(pageMain, "Fly（WASD移动）", false, setFly)
-makeSlider(pageMain, "Fly 速度", 10, 300, Fly.speed, function(v) Fly.speed = v end)
-makeToggle(pageMain, "Noclip（穿墙）", false, setNoclip)
-makeToggle(pageMain, "Infinite Jump（无限跳）", false, setInfJump)
+makeSection(pageMain, "移动增强")
+makeSlider(pageMain, "行走速度", 16, 300, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
+makeSlider(pageMain, "跳跃高度", 50, 500, State.jump, function(v) State.jump = v; applyJumpPower(LP.Character) end)
+makeToggle(pageMain, "飞行模式 (WASD控制)", false, setFly)
+makeSlider(pageMain, "飞行速度", 10, 300, Fly.speed, function(v) Fly.speed = v end)
+makeToggle(pageMain, "穿墙模式", false, setNoclip)
+makeToggle(pageMain, "无限跳跃", false, setInfJump)
 
-makeSection(pageMain, "视觉")
-makeToggle(pageMain, "ESP（玩家高亮）", false, setESP)
+makeSection(pageMain, "视觉增强")
+makeToggle(pageMain, "玩家透视高亮", false, setESP)
 
-makeSection(pageMain, "工具")
-makeButton(pageMain, "Rejoin（重进）", function() pcall(function() TeleportService:Teleport(game.PlaceId, LP) end) end)
-makeButton(pageMain, "Server Hop（换服）", function()
+makeSection(pageMain, "实用工具")
+makeButton(pageMain, "重新加入游戏", function() pcall(function() TeleportService:Teleport(game.PlaceId, LP) end) end)
+makeButton(pageMain, "切换服务器", function()
     pcall(function()
         local res = game:GetService("HttpService"):JSONDecode(game:HttpGet(("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)))
         local list = {}
@@ -662,6 +678,7 @@ makeButton(pageMain, "Server Hop（换服）", function()
         if #list > 0 then TeleportService:TeleportToPlaceInstance(game.PlaceId, list[math.random(1, #list)], LP) end
     end)
 end)
+
 
 local pageAuthor = createTab("author", "作者信息")
 local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageAuthor)
@@ -672,22 +689,22 @@ corner(avatar, 36)
 new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零", TextSize = 32, TextColor3 = Color3.fromRGB(255, 255, 255) }, avatar)
 
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 20, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 作者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.1.2", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.1.3", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 
-local function makeInfoRow(key, value, accent)
-    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageAuthor)
+local function makeInfoRow(parent, key, value, accent)
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
     corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.5, 1)
     new("TextLabel", { Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = key, TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
     new("TextLabel", { Size = UDim2.new(0.58, -14, 1, 0), Position = UDim2.new(0.42, 0, 0, 0), BackgroundTransparency = 1, Font = accent and Theme.fontBold or Theme.fontSemi, Text = value, TextSize = 13, TextColor3 = accent or Theme.text, TextXAlignment = Enum.TextXAlignment.Right }, row)
 end
 
 makeSection(pageAuthor, "详细列表")
-makeInfoRow("昵称", "零屿", Theme.accent)
-makeInfoRow("身份", "SA HUB 开发者")
-makeInfoRow("脚本", "SA HUB")
-makeInfoRow("版本", "v1.1.2", Theme.accent)
-makeInfoRow("联系方式", "[待填写]")
+makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
+makeInfoRow(pageAuthor, "身份", "SA HUB 核心开发者")
+makeInfoRow(pageAuthor, "脚本", "SA HUB")
+makeInfoRow(pageAuthor, "版本", "v1.1.3", Theme.accent)
+makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 
 switchTab("main")
 
