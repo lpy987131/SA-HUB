@@ -1,61 +1,37 @@
---============================================================
---  SA HUB  —  Roblox 通用工具集
---  Author : 零屿
---  Version: 1.1.3  (纯中文 · 完美隔离 · 液态滑块)
---============================================================
-
-local Players          = game:GetService("Players")
-local TweenService     = game:GetService("TweenService")
-local RunService       = game:GetService("RunService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local TeleportService  = game:GetService("TeleportService")
-
+local TeleportService = game:GetService("TeleportService")
 local LP = Players.LocalPlayer
 
 if getgenv then
-    if type(getgenv().SA_HUB_DESTROY) == "function" then
-        pcall(getgenv().SA_HUB_DESTROY)
-    end
+    if type(getgenv().SA_HUB_DESTROY) == "function" then pcall(getgenv().SA_HUB_DESTROY) end
     getgenv().SA_HUB_LOADED = true
 end
 
 local GlobalConns = {}
-local function trackConn(c)
-    table.insert(GlobalConns, c)
-    return c
-end
+local function trackConn(c) table.insert(GlobalConns, c) return c end
 
---============================================================
--- 1. 主题 (亮色液态玻璃)
---============================================================
 local Theme = {
-    mainBg     = Color3.fromRGB(255, 255, 255),
-    mainTrans  = 0.82,
-    itemBg     = Color3.fromRGB(255, 255, 255),
-    itemTrans  = 0.88,
-    text       = Color3.fromRGB(30, 35, 45),
-    subtext    = Color3.fromRGB(80, 90, 110),
-    accent     = Color3.fromRGB(0, 122, 255),
-    accent2    = Color3.fromRGB(90, 200, 250),
-    danger     = Color3.fromRGB(255, 69, 58),
-    
-    W         = 692,
-    H         = 480,
-    SIDEBAR_W = 184,
-    RADIUS    = 16,
-    fontBold  = Enum.Font.SourceSansBold,
-    fontSemi  = Enum.Font.SourceSansSemibold,
-    font      = Enum.Font.SourceSans,
+    mainBg = Color3.fromRGB(255, 255, 255),
+    mainTrans = 0.82,
+    itemBg = Color3.fromRGB(255, 255, 255),
+    itemTrans = 0.88,
+    text = Color3.fromRGB(30, 35, 45),
+    subtext = Color3.fromRGB(80, 90, 110),
+    accent = Color3.fromRGB(0, 122, 255),
+    accent2 = Color3.fromRGB(90, 200, 250),
+    danger = Color3.fromRGB(255, 69, 58),
+    W = 692, H = 480, SIDEBAR_W = 184, RADIUS = 16,
+    fontBold = Enum.Font.SourceSansBold,
+    fontSemi = Enum.Font.SourceSansSemibold,
+    font = Enum.Font.SourceSans,
 }
 
---============================================================
--- 2. 工具
---============================================================
 local function new(class, props, parent)
     local inst = Instance.new(class)
-    for k, v in pairs(props or {}) do
-        inst[k] = v
-    end
+    for k, v in pairs(props or {}) do inst[k] = v end
     if parent then inst.Parent = parent end
     return inst
 end
@@ -74,46 +50,21 @@ local function stroke(parent, color, transparency, thickness)
 end
 
 local function tween(inst, time, props, style, dir)
-    local t = TweenService:Create(
-        inst,
-        TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out),
-        props
-    )
+    local t = TweenService:Create(inst, TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
     t:Play()
     return t
 end
 
--- 液态玻璃容器
 local function glass(parent, radius, transparency)
-    local f = new("Frame", {
-        BackgroundColor3 = Theme.mainBg,
-        BackgroundTransparency = transparency or Theme.mainTrans,
-        BorderSizePixel = 0,
-    }, parent)
+    local f = new("Frame", { BackgroundColor3 = Theme.mainBg, BackgroundTransparency = transparency or Theme.mainTrans, BorderSizePixel = 0 }, parent)
     corner(f, radius or Theme.RADIUS)
     stroke(f, Color3.fromRGB(255, 255, 255), 0.2, 1.5)
-
-    local sheen = new("Frame", {
-        Size = UDim2.new(1, 0, 0.4, 0),
-        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-    }, f)
+    local sheen = new("Frame", { Size = UDim2.new(1, 0, 0.4, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 1, BorderSizePixel = 0 }, f)
     corner(sheen, (radius or Theme.RADIUS) - 1)
-    new("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 0.6),
-            NumberSequenceKeypoint.new(1.00, 1.00),
-        }),
-    }, sheen)
-
+    new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0.00, 0.6), NumberSequenceKeypoint.new(1.00, 1.00) }) }, sheen)
     return f
 end
 
---============================================================
--- 3. GUI 根与自适应
---============================================================
 local function getGuiParent()
     if gethui then
         local ok, hui = pcall(gethui)
@@ -124,12 +75,7 @@ local function getGuiParent()
     return LP:WaitForChild("PlayerGui")
 end
 
-local gui = new("ScreenGui", {
-    Name = "SA_HUB",
-    ResetOnSpawn = false,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-    IgnoreGuiInset = true,
-})
+local gui = new("ScreenGui", { Name = "SA_HUB", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true })
 gui.Parent = getGuiParent()
 
 local uiScale = new("UIScale", { Scale = 1 }, gui)
@@ -139,79 +85,28 @@ local function updateScale()
     uiScale.Scale = math.min(sc, 1)
 end
 updateScale()
-if workspace.CurrentCamera then
-    trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
-end
+if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)) end
 
---============================================================
--- 4. 主窗口
---============================================================
 local win = glass(gui, Theme.RADIUS)
 win.Name = "MainWindow"
 win.Size = UDim2.new(0, Theme.W, 0, Theme.H)
 win.Position = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
 win.ClipsDescendants = false
 
-local sidebar = new("Frame", {
-    Size = UDim2.new(0, Theme.SIDEBAR_W, 1, -24),
-    Position = UDim2.new(0, 12, 0, 12),
-    BackgroundColor3 = Theme.mainBg,
-    BackgroundTransparency = 0.9,
-    BorderSizePixel = 0,
-}, win)
-corner(sidebar, 12)
-stroke(sidebar, Color3.fromRGB(255, 255, 255), 0.4, 1)
+local sidebar = new("Frame", { Size = UDim2.new(0, Theme.SIDEBAR_W, 1, -24), Position = UDim2.new(0, 12, 0, 12), BackgroundColor3 = Theme.mainBg, BackgroundTransparency = 0.9, BorderSizePixel = 0 }, win)
+corner(sidebar, 12); stroke(sidebar, Color3.fromRGB(255, 255, 255), 0.4, 1)
 
-local logo = new("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 56),
-    Position = UDim2.new(0, 0, 0, 8),
-    BackgroundTransparency = 1,
-    Font = Theme.fontBold,
-    Text = "SA HUB",
-    TextSize = 26,
-    TextColor3 = Theme.text,
-    TextXAlignment = Enum.TextXAlignment.Center,
-}, sidebar)
+local logo = new("TextLabel", { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.new(0, 0, 0, 8), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA HUB", TextSize = 26, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Center }, sidebar)
+new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0.0, Theme.accent), ColorSequenceKeypoint.new(1.0, Theme.accent2) }) }, logo)
+new("TextLabel", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "作者：零屿", TextSize = 12, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Center }, sidebar)
 
-new("UIGradient", {
-    Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0.0, Theme.accent),
-        ColorSequenceKeypoint.new(1.0, Theme.accent2),
-    }),
-}, logo)
+-- 修复点：给侧边栏按钮加上 UIListLayout 排版
+local tabBar = new("Frame", { Size = UDim2.new(1, -16, 0, 0), Position = UDim2.new(0, 8, 0, 84), BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.Y }, sidebar)
+new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, tabBar)
 
-new("TextLabel", {
-    Size = UDim2.new(1, 0, 0, 16),
-    Position = UDim2.new(0, 0, 0, 56),
-    BackgroundTransparency = 1,
-    Font = Theme.font,
-    Text = "作者：零屿",
-    TextSize = 12,
-    TextColor3 = Theme.subtext,
-    TextXAlignment = Enum.TextXAlignment.Center,
-}, sidebar)
+local content = new("Frame", { Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24), Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12), BackgroundColor3 = Theme.mainBg, BackgroundTransparency = 0.9, BorderSizePixel = 0, ClipsDescendants = true }, win)
+corner(content, 12); stroke(content, Color3.fromRGB(255, 255, 255), 0.4, 1)
 
-local tabBar = new("Frame", {
-    Size = UDim2.new(1, -16, 0, 0),
-    Position = UDim2.new(0, 8, 0, 84),
-    BackgroundTransparency = 1,
-    AutomaticSize = Enum.AutomaticSize.Y,
-}, sidebar)
-
-local content = new("Frame", {
-    Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24),
-    Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12),
-    BackgroundColor3 = Theme.mainBg,
-    BackgroundTransparency = 0.9,
-    BorderSizePixel = 0,
-    ClipsDescendants = true, -- 绝对隔离，超出部分裁剪
-}, win)
-corner(content, 12)
-stroke(content, Color3.fromRGB(255, 255, 255), 0.4, 1)
-
---============================================================
--- 5. Tab 系统
---============================================================
 local tabs = {}
 local activeTab = nil
 
@@ -221,9 +116,7 @@ local function switchTab(name)
         if t.button then
             t.button.BackgroundTransparency = (n == name) and 0.8 or 1
             t.button.TextColor3 = (n == name) and Theme.text or Theme.subtext
-            if t.indicator then
-                t.indicator.Visible = (n == name)
-            end
+            if t.indicator then t.indicator.Visible = (n == name) end
         end
     end
     activeTab = name
@@ -233,113 +126,38 @@ local function createTab(name, display)
     local count = 0
     for _ in pairs(tabs) do count = count + 1 end
 
-    local btn = new("TextButton", {
-        Size = UDim2.new(1, 0, 0, 38),
-        BackgroundColor3 = Theme.mainBg,
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Font = Theme.fontSemi,
-        Text = display,
-        TextSize = 14,
-        TextColor3 = Theme.subtext,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        AutoButtonColor = false,
-        LayoutOrder = count + 1,
-    }, tabBar)
+    local btn = new("TextButton", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Theme.mainBg, BackgroundTransparency = 1, BorderSizePixel = 0, Font = Theme.fontSemi, Text = display, TextSize = 14, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false, LayoutOrder = count + 1 }, tabBar)
     corner(btn, 8)
     new("UIPadding", { PaddingLeft = UDim.new(0, 12) }, btn)
 
-    local ind = new("Frame", {
-        Size = UDim2.new(0, 3, 0.55, 0),
-        Position = UDim2.new(0, -4, 0.225, 0),
-        BackgroundColor3 = Theme.accent,
-        BorderSizePixel = 0,
-        Visible = false,
-    }, btn)
+    local ind = new("Frame", { Size = UDim2.new(0, 3, 0.55, 0), Position = UDim2.new(0, -4, 0.225, 0), BackgroundColor3 = Theme.accent, BorderSizePixel = 0, Visible = false }, btn)
     corner(ind, 2)
 
-    local page = new("ScrollingFrame", {
-        Size = UDim2.new(1, -24, 1, -24),
-        Position = UDim2.new(0, 12, 0, 12),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ScrollBarThickness = 4,
-        ScrollBarImageColor3 = Theme.accent,
-        CanvasSize = UDim2.new(0, 0, 0, 0),
-        AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        Visible = false,
-    }, content)
-
-    new("UIListLayout", {
-        Padding = UDim.new(0, 10),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-    }, page)
+    local page = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -24), Position = UDim2.new(0, 12, 0, 12), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Theme.accent, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false }, content)
+    new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, page)
 
     tabs[name] = { button = btn, page = page, indicator = ind }
     trackConn(btn.MouseButton1Click:Connect(function() switchTab(name) end))
     return page
 end
 
---============================================================
--- 6. 控件工厂 (液态玻璃强化)
---============================================================
 local function makeSection(parent, title)
-    local row = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 26),
-        BackgroundTransparency = 1,
-    }, parent)
-    new("TextLabel", {
-        Size = UDim2.new(1, 0, 1, 0),
-        BackgroundTransparency = 1,
-        Font = Theme.fontBold,
-        Text = title,
-        TextSize = 12,
-        TextColor3 = Theme.subtext,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, row)
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1 }, parent)
+    new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = title, TextSize = 12, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
     return row
 end
 
 local function makeToggle(parent, text, default, callback)
-    local row = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 42),
-        BackgroundColor3 = Theme.itemBg,
-        BackgroundTransparency = Theme.itemTrans,
-        BorderSizePixel = 0,
-    }, parent)
-    corner(row, 10)
-    stroke(row, Color3.fromRGB(255, 255, 255), 0.5, 1)
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 42), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.5, 1)
 
-    new("TextLabel", {
-        Size = UDim2.new(1, -70, 1, 0),
-        Position = UDim2.new(0, 14, 0, 0),
-        BackgroundTransparency = 1,
-        Font = Theme.fontSemi,
-        Text = text,
-        TextSize = 14,
-        TextColor3 = Theme.text,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, row)
+    new("TextLabel", { Size = UDim2.new(1, -70, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = text, TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, row)
 
-    local track = new("Frame", {
-        Size = UDim2.new(0, 42, 0, 22),
-        Position = UDim2.new(1, -56, 0.5, -11),
-        BackgroundColor3 = Color3.fromRGB(210, 215, 225),
-        BackgroundTransparency = 0.3,
-        BorderSizePixel = 0,
-    }, row)
-    corner(track, 11)
-    stroke(track, Color3.fromRGB(255, 255, 255), 0.2, 1)
+    local track = new("Frame", { Size = UDim2.new(0, 42, 0, 22), Position = UDim2.new(1, -56, 0.5, -11), BackgroundColor3 = Color3.fromRGB(210, 215, 225), BackgroundTransparency = 0.3, BorderSizePixel = 0 }, row)
+    corner(track, 11); stroke(track, Color3.fromRGB(255, 255, 255), 0.2, 1)
 
-    local knob = new("Frame", {
-        Size = UDim2.new(0, 18, 0, 18),
-        Position = UDim2.new(0, 2, 0.5, -9),
-        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-        BackgroundTransparency = 0.1,
-        BorderSizePixel = 0,
-    }, track)
-    corner(knob, 9)
-    stroke(knob, Color3.fromRGB(0, 0, 0), 0.9, 1)
+    local knob = new("Frame", { Size = UDim2.new(0, 18, 0, 18), Position = UDim2.new(0, 2, 0.5, -9), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0.1, BorderSizePixel = 0 }, track)
+    corner(knob, 9); stroke(knob, Color3.fromRGB(0, 0, 0), 0.9, 1)
 
     local state = default or false
     local function apply(silent)
@@ -350,97 +168,32 @@ local function makeToggle(parent, text, default, callback)
             tween(track, 0.18, { BackgroundColor3 = Color3.fromRGB(210, 215, 225), BackgroundTransparency = 0.3 })
             tween(knob, 0.18, { Position = UDim2.new(0, 2, 0.5, -9) })
         end
-        if not silent and callback then
-            task.spawn(callback, state)
-        end
+        if not silent and callback then task.spawn(callback, state) end
     end
 
-    local click = new("TextButton", {
-        Size = UDim2.new(1, 0, 1, 0),
-        BackgroundTransparency = 1,
-        Text = "",
-        AutoButtonColor = false,
-    }, row)
-    trackConn(click.MouseButton1Click:Connect(function()
-        state = not state
-        apply(false)
-    end))
-
+    local click = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, row)
+    trackConn(click.MouseButton1Click:Connect(function() state = not state; apply(false) end))
     apply(true)
     return row
 end
 
 local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
-    local row = new("Frame", {
-        Size = UDim2.new(1, 0, 0, 52),
-        BackgroundColor3 = Theme.itemBg,
-        BackgroundTransparency = Theme.itemTrans,
-        BorderSizePixel = 0,
-    }, parent)
-    corner(row, 10)
-    stroke(row, Color3.fromRGB(255, 255, 255), 0.5, 1)
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.5, 1)
 
-    new("TextLabel", {
-        Size = UDim2.new(1, -130, 0, 18),
-        Position = UDim2.new(0, 14, 0, 8),
-        BackgroundTransparency = 1,
-        Font = Theme.fontSemi,
-        Text = text,
-        TextSize = 13,
-        TextColor3 = Theme.text,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, row)
+    new("TextLabel", { Size = UDim2.new(1, -130, 0, 18), Position = UDim2.new(0, 14, 0, 8), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = text, TextSize = 13, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    local valLabel = new("TextLabel", { Size = UDim2.new(0, 100, 0, 18), Position = UDim2.new(1, -114, 0, 8), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = tostring(defVal), TextSize = 13, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Right }, row)
 
-    local valLabel = new("TextLabel", {
-        Size = UDim2.new(0, 100, 0, 18),
-        Position = UDim2.new(1, -114, 0, 8),
-        BackgroundTransparency = 1,
-        Font = Theme.fontSemi,
-        Text = tostring(defVal),
-        TextSize = 13,
-        TextColor3 = Theme.accent,
-        TextXAlignment = Enum.TextXAlignment.Right,
-    }, row)
-
-    -- 玻璃轨道
-    local track = new("Frame", {
-        Size = UDim2.new(1, -28, 0, 8),
-        Position = UDim2.new(0, 14, 0, 34),
-        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-        BackgroundTransparency = 0.7,
-        BorderSizePixel = 0,
-    }, row)
-    corner(track, 4)
-    stroke(track, Color3.fromRGB(255, 255, 255), 0.2, 1)
+    local track = new("Frame", { Size = UDim2.new(1, -28, 0, 8), Position = UDim2.new(0, 14, 0, 34), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0.7, BorderSizePixel = 0 }, row)
+    corner(track, 4); stroke(track, Color3.fromRGB(255, 255, 255), 0.2, 1)
 
     local ratio0 = math.clamp((defVal - minVal) / (maxVal - minVal), 0, 1)
-
-    -- 液态填充
-    local fill = new("Frame", {
-        Size = UDim2.new(ratio0, 0, 1, 0),
-        BackgroundColor3 = Theme.accent,
-        BackgroundTransparency = 0.2,
-        BorderSizePixel = 0,
-    }, track)
+    local fill = new("Frame", { Size = UDim2.new(ratio0, 0, 1, 0), BackgroundColor3 = Theme.accent, BackgroundTransparency = 0.2, BorderSizePixel = 0 }, track)
     corner(fill, 4)
-    new("UIGradient", {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Theme.accent),
-            ColorSequenceKeypoint.new(1, Theme.accent2),
-        }),
-    }, fill)
+    new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }) }, fill)
 
-    -- 玻璃滑块
-    local knob = new("Frame", {
-        Size = UDim2.new(0, 18, 0, 18),
-        Position = UDim2.new(ratio0, -9, 0.5, -9),
-        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-        BackgroundTransparency = 0.1,
-        BorderSizePixel = 0,
-        ZIndex = 2,
-    }, track)
-    corner(knob, 9)
-    stroke(knob, Color3.fromRGB(255, 255, 255), 0, 1.5)
+    local knob = new("Frame", { Size = UDim2.new(0, 18, 0, 18), Position = UDim2.new(ratio0, -9, 0.5, -9), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = 2 }, track)
+    corner(knob, 9); stroke(knob, Color3.fromRGB(255, 255, 255), 0, 1.5)
 
     local function setRatio(r, fire)
         r = math.clamp(r, 0, 1)
@@ -448,41 +201,27 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         fill.Size = UDim2.new(r, 0, 1, 0)
         knob.Position = UDim2.new(r, -9, 0.5, -9)
         valLabel.Text = string.format("%.1f", v)
-        if fire and callback then
-            task.spawn(callback, v)
-        end
+        if fire and callback then task.spawn(callback, v) end
     end
 
     local dragging = false
-    local hit = new("TextButton", {
-        Size = UDim2.new(1, 0, 0, 22),
-        Position = UDim2.new(0, 0, 0, 28),
-        BackgroundTransparency = 1,
-        Text = "",
-        AutoButtonColor = false,
-    }, row)
+    local hit = new("TextButton", { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 0, 28), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, row)
 
     trackConn(hit.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             local m = UserInputService:GetMouseLocation()
-            local rel = (m.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1)
-            setRatio(rel, true)
+            setRatio((m.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), true)
         end
     end))
-
     trackConn(UserInputService.InputChanged:Connect(function(input)
-        if not dragging then return end
-        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        local m = UserInputService:GetMouseLocation()
-        local rel = (m.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1)
-        setRatio(rel, true)
-    end))
-
-    trackConn(UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local m = UserInputService:GetMouseLocation()
+            setRatio((m.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), true)
         end
+    end))
+    trackConn(UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
     end))
 
     setRatio(ratio0, false)
@@ -490,173 +229,84 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
 end
 
 local function makeButton(parent, text, callback, danger)
-    local row = new("TextButton", {
-        Size = UDim2.new(1, 0, 0, 40),
-        BackgroundColor3 = danger and Theme.danger or Theme.itemBg,
-        BackgroundTransparency = danger and 0.2 or Theme.itemTrans,
-        BorderSizePixel = 0,
-        Font = Theme.fontSemi,
-        Text = text,
-        TextSize = 14,
-        TextColor3 = danger and Color3.fromRGB(255, 255, 255) or Theme.text,
-        AutoButtonColor = false,
-    }, parent)
-    corner(row, 10)
-    stroke(row, Color3.fromRGB(255, 255, 255), danger and 0.5 or 0.4, 1)
-
+    local row = new("TextButton", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = danger and Theme.danger or Theme.itemBg, BackgroundTransparency = danger and 0.2 or Theme.itemTrans, BorderSizePixel = 0, Font = Theme.fontSemi, Text = text, TextSize = 14, TextColor3 = danger and Color3.fromRGB(255, 255, 255) or Theme.text, AutoButtonColor = false }, parent)
+    corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), danger and 0.5 or 0.4, 1)
     trackConn(row.MouseEnter:Connect(function() tween(row, 0.12, { BackgroundTransparency = danger and 0.1 or 0.75 }) end))
     trackConn(row.MouseLeave:Connect(function() tween(row, 0.12, { BackgroundTransparency = danger and 0.2 or Theme.itemTrans }) end))
-    trackConn(row.MouseButton1Click:Connect(function()
-        local ok, err = pcall(callback)
-        if not ok then warn(err) end
-    end))
+    trackConn(row.MouseButton1Click:Connect(function() local ok, err = pcall(callback); if not ok then warn(err) end end))
     return row
 end
 
---============================================================
--- 7. 核心逻辑
---============================================================
 local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false, esp = false }
 local Fly = { enabled = false, bv = nil, speed = 50 }
 local flyKeys = { W = false, A = false, S = false, D = false, Up = false, Down = false }
 local noclipConn, infJumpConn
 local espConns = {}
 
-local function applyWalkSpeed(char)
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if hum then hum.WalkSpeed = State.speed end
-end
-
-local function applyJumpPower(char)
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if hum then hum.UseJumpPower = true; hum.JumpPower = State.jump end
-end
+local function applyWalkSpeed(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = State.speed end end
+local function applyJumpPower(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = State.jump end end
 
 trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     if gp or not Fly.enabled then return end
     local k = input.KeyCode
-    if k == Enum.KeyCode.W then flyKeys.W = true
-    elseif k == Enum.KeyCode.A then flyKeys.A = true
-    elseif k == Enum.KeyCode.S then flyKeys.S = true
-    elseif k == Enum.KeyCode.D then flyKeys.D = true
-    elseif k == Enum.KeyCode.Space then flyKeys.Up = true
-    elseif k == Enum.KeyCode.LeftShift then flyKeys.Down = true
-    end
+    if k == Enum.KeyCode.W then flyKeys.W = true elseif k == Enum.KeyCode.A then flyKeys.A = true elseif k == Enum.KeyCode.S then flyKeys.S = true elseif k == Enum.KeyCode.D then flyKeys.D = true elseif k == Enum.KeyCode.Space then flyKeys.Up = true elseif k == Enum.KeyCode.LeftShift then flyKeys.Down = true end
 end))
-
 trackConn(UserInputService.InputEnded:Connect(function(input)
     local k = input.KeyCode
-    if k == Enum.KeyCode.W then flyKeys.W = false
-    elseif k == Enum.KeyCode.A then flyKeys.A = false
-    elseif k == Enum.KeyCode.S then flyKeys.S = false
-    elseif k == Enum.KeyCode.D then flyKeys.D = false
-    elseif k == Enum.KeyCode.Space then flyKeys.Up = false
-    elseif k == Enum.KeyCode.LeftShift then flyKeys.Down = false
-    end
+    if k == Enum.KeyCode.W then flyKeys.W = false elseif k == Enum.KeyCode.A then flyKeys.A = false elseif k == Enum.KeyCode.S then flyKeys.S = false elseif k == Enum.KeyCode.D then flyKeys.D = false elseif k == Enum.KeyCode.Space then flyKeys.Up = false elseif k == Enum.KeyCode.LeftShift then flyKeys.Down = false end
 end))
-
 trackConn(RunService.RenderStepped:Connect(function()
     if not Fly.enabled then return end
     local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
     if not hrp or not Fly.bv or not workspace.CurrentCamera then return end
     local cam = workspace.CurrentCamera
     local move = Vector3.new()
-    if flyKeys.W then move += cam.CFrame.LookVector end
-    if flyKeys.S then move -= cam.CFrame.LookVector end
-    if flyKeys.A then move -= cam.CFrame.RightVector end
-    if flyKeys.D then move += cam.CFrame.RightVector end
-    if flyKeys.Up then move += Vector3.new(0, 1, 0) end
-    if flyKeys.Down then move -= Vector3.new(0, 1, 0) end
+    if flyKeys.W then move += cam.CFrame.LookVector end; if flyKeys.S then move -= cam.CFrame.LookVector end
+    if flyKeys.A then move -= cam.CFrame.RightVector end; if flyKeys.D then move += cam.CFrame.RightVector end
+    if flyKeys.Up then move += Vector3.new(0, 1, 0) end; if flyKeys.Down then move -= Vector3.new(0, 1, 0) end
     if move.Magnitude > 0 then move = move.Unit * Fly.speed end
     Fly.bv.Velocity = move
 end))
-
 local function mountFly()
     local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
     if not hrp then return false end
-    local old = hrp:FindFirstChild("SAHUB_FLY")
-    if old then old:Destroy() end
+    local old = hrp:FindFirstChild("SAHUB_FLY"); if old then old:Destroy() end
     Fly.bv = new("BodyVelocity", { Name = "SAHUB_FLY", MaxForce = Vector3.new(1e5, 1e5, 1e5), Velocity = Vector3.new() }, hrp)
     return true
 end
-
 local function setFly(state)
     Fly.enabled = state
-    if state then
-        if not mountFly() then
-            task.delay(1, function() if Fly.enabled then mountFly() end end)
-        end
-    else
-        if Fly.bv then Fly.bv:Destroy(); Fly.bv = nil end
-        for k in pairs(flyKeys) do flyKeys[k] = false end
-    end
+    if state then if not mountFly() then task.delay(1, function() if Fly.enabled then mountFly() end end) end
+    else if Fly.bv then Fly.bv:Destroy(); Fly.bv = nil end; for k in pairs(flyKeys) do flyKeys[k] = false end end
 end
-
 local function setNoclip(state)
     State.noclip = state
     if state then
         if noclipConn then return end
         noclipConn = trackConn(RunService.Stepped:Connect(function()
-            local char = LP.Character
-            if not char then return end
-            for _, part in ipairs(char:GetDescendants()) do
-                if part:IsA("BasePart") then part.CanCollide = false end
-            end
+            local char = LP.Character; if not char then return end
+            for _, part in ipairs(char:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end
         end))
-    else
-        if noclipConn then noclipConn:Disconnect(); noclipConn = nil end
-    end
+    else if noclipConn then noclipConn:Disconnect(); noclipConn = nil end end
 end
-
 local function setInfJump(state)
     State.infJump = state
     if state then
         if infJumpConn then return end
-        infJumpConn = trackConn(UserInputService.JumpRequest:Connect(function()
-            local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-            if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-        end))
-    else
-        if infJumpConn then infJumpConn:Disconnect(); infJumpConn = nil end
-    end
+        infJumpConn = trackConn(UserInputService.JumpRequest:Connect(function() local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid"); if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end end))
+    else if infJumpConn then infJumpConn:Disconnect(); infJumpConn = nil end end
 end
-
-local function attachESP(char)
-    if not char or char:FindFirstChild("SAHUB_ESP") then return end
-    new("Highlight", { Name = "SAHUB_ESP", FillColor = Theme.danger, OutlineColor = Color3.fromRGB(255, 255, 255), FillTransparency = 0.6, OutlineTransparency = 0 }, char)
-end
-
-local function detachESP(char)
-    if not char then return end
-    for _, c in ipairs(char:GetChildren()) do
-        if c.Name == "SAHUB_ESP" then c:Destroy() end
-    end
-end
-
+local function attachESP(char) if not char or char:FindFirstChild("SAHUB_ESP") then return end; new("Highlight", { Name = "SAHUB_ESP", FillColor = Theme.danger, OutlineColor = Color3.fromRGB(255, 255, 255), FillTransparency = 0.6, OutlineTransparency = 0 }, char) end
+local function detachESP(char) if not char then return end; for _, c in ipairs(char:GetChildren()) do if c.Name == "SAHUB_ESP" then c:Destroy() end end end
 local function setESP(state)
     State.esp = state
     if state then
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LP then
-                attachESP(p.Character)
-                table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP)))
-            end
-        end
-        table.insert(espConns, trackConn(Players.PlayerAdded:Connect(function(p)
-            if p ~= LP then attachESP(p.Character); table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP))) end
-        end)))
-    else
-        for _, c in ipairs(espConns) do if c.Connected then c:Disconnect() end end
-        espConns = {}
-        for _, p in ipairs(Players:GetPlayers()) do detachESP(p.Character) end
-    end
+        for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then attachESP(p.Character); table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP))) end end
+        table.insert(espConns, trackConn(Players.PlayerAdded:Connect(function(p) if p ~= LP then attachESP(p.Character); table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP))) end end)))
+    else for _, c in ipairs(espConns) do if c.Connected then c:Disconnect() end end; espConns = {}; for _, p in ipairs(Players:GetPlayers()) do detachESP(p.Character) end end
 end
 
---============================================================
--- 8. 页面组装（完全隔离）
---============================================================
 local pageMain = createTab("main", "功能")
-
 makeSection(pageMain, "移动增强")
 makeSlider(pageMain, "行走速度", 16, 300, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
 makeSlider(pageMain, "跳跃高度", 50, 500, State.jump, function(v) State.jump = v; applyJumpPower(LP.Character) end)
@@ -664,10 +314,8 @@ makeToggle(pageMain, "飞行模式 (WASD控制)", false, setFly)
 makeSlider(pageMain, "飞行速度", 10, 300, Fly.speed, function(v) Fly.speed = v end)
 makeToggle(pageMain, "穿墙模式", false, setNoclip)
 makeToggle(pageMain, "无限跳跃", false, setInfJump)
-
 makeSection(pageMain, "视觉增强")
 makeToggle(pageMain, "玩家透视高亮", false, setESP)
-
 makeSection(pageMain, "实用工具")
 makeButton(pageMain, "重新加入游戏", function() pcall(function() TeleportService:Teleport(game.PlaceId, LP) end) end)
 makeButton(pageMain, "切换服务器", function()
@@ -679,18 +327,15 @@ makeButton(pageMain, "切换服务器", function()
     end)
 end)
 
-
 local pageAuthor = createTab("author", "作者信息")
 local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageAuthor)
 corner(authorCard, 12); stroke(authorCard, Color3.fromRGB(255, 255, 255), 0.5, 1)
-
 local avatar = new("Frame", { Size = UDim2.new(0, 72, 0, 72), Position = UDim2.new(0, 16, 0.5, -36), BackgroundColor3 = Theme.accent, BorderSizePixel = 0 }, authorCard)
 corner(avatar, 36)
 new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零", TextSize = 32, TextColor3 = Color3.fromRGB(255, 255, 255) }, avatar)
-
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 20, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.1.3", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.1.4", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 
 local function makeInfoRow(parent, key, value, accent)
     local row = new("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
@@ -703,30 +348,16 @@ makeSection(pageAuthor, "详细列表")
 makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
 makeInfoRow(pageAuthor, "身份", "SA HUB 核心开发者")
 makeInfoRow(pageAuthor, "脚本", "SA HUB")
-makeInfoRow(pageAuthor, "版本", "v1.1.3", Theme.accent)
+makeInfoRow(pageAuthor, "版本", "v1.1.4", Theme.accent)
 makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 
 switchTab("main")
 
---============================================================
--- 9. 拖拽与清理
---============================================================
 local dragging, dragStart, startPos
 local dragArea = new("TextButton", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 5 }, win)
-trackConn(dragArea.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true; dragStart = input.Position; startPos = win.Position
-    end
-end))
-trackConn(UserInputService.InputChanged:Connect(function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - dragStart
-        win.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-    end
-end))
-trackConn(UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
-end))
+trackConn(dragArea.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = true; dragStart = input.Position; startPos = win.Position end end))
+trackConn(UserInputService.InputChanged:Connect(function(input) if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then local delta = input.Position - dragStart; win.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y) end end))
+trackConn(UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end end))
 
 trackConn(LP.CharacterAdded:Connect(function(char)
     task.wait(0.8)
@@ -734,7 +365,6 @@ trackConn(LP.CharacterAdded:Connect(function(char)
     if Fly.enabled and char:FindFirstChild("HumanoidRootPart") then mountFly() end
     if State.esp then attachESP(char) end
 end))
-
 if LP.Character then applyWalkSpeed(LP.Character); applyJumpPower(LP.Character) end
 
 local function destroy()
@@ -748,6 +378,4 @@ local function destroy()
 end
 if getgenv then getgenv().SA_HUB_DESTROY = destroy end
 
-trackConn(UserInputService.InputBegan:Connect(function(input, gp)
-    if not gp and input.KeyCode == Enum.KeyCode.RightControl then win.Visible = not win.Visible end
-end))
+trackConn(UserInputService.InputBegan:Connect(function(input, gp) if not gp and input.KeyCode == Enum.KeyCode.RightControl then win.Visible = not win.Visible end end))
