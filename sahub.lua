@@ -1,13 +1,16 @@
 --============================================================
 --  SA HUB  —  Roblox 通用工具集
 --  Author : 零屿
---  Version: 1.0.2  (启动动画容错版)
---  单文件脚本。上传 GitHub → 取 raw 链接 → loadstring 即可。
+--  Version: 1.1.0  (液态玻璃背景图版)
 --============================================================
 
 --============================================================
--- 0. 服务与环境
+-- 0. 配置与服务
 --============================================================
+local Config = {
+    BgImageId = "rbxassetid://137308655342978", -- 替换成你的图片ID
+}
+
 local Players          = game:GetService("Players")
 local TweenService     = game:GetService("TweenService")
 local RunService       = game:GetService("RunService")
@@ -17,12 +20,6 @@ local Lighting         = game:GetService("Lighting")
 
 local LP = Players.LocalPlayer
 
--- 顶部配置：爸爸只改这里
-local Config = {
-    showSplash    = true,   -- false = 完全不播启动动画，UI 立即完整显示
-    splashTimeout = 1.2,    -- 秒，动画超时强制结束并 snap 到终态
-}
-
 -- 防重复加载
 if getgenv then
     if type(getgenv().SA_HUB_DESTROY) == "function" then
@@ -31,7 +28,6 @@ if getgenv then
     getgenv().SA_HUB_LOADED = true
 end
 
--- 全局连接收集器
 local GlobalConns = {}
 local function trackConn(c)
     table.insert(GlobalConns, c)
@@ -42,16 +38,16 @@ end
 -- 1. 主题
 --============================================================
 local Theme = {
-    bg        = Color3.fromRGB(14, 15, 22),
-    bg2       = Color3.fromRGB(24, 26, 38),
-    bg3       = Color3.fromRGB(32, 35, 50),
+    bg        = Color3.fromRGB(18, 20, 28),   -- 偏青灰，让背景透色更自然
+    bg2       = Color3.fromRGB(26, 30, 42),
+    bg3       = Color3.fromRGB(36, 42, 58),
     glass     = Color3.fromRGB(255, 255, 255),
-    text      = Color3.fromRGB(238, 241, 250),
-    subtext   = Color3.fromRGB(148, 155, 178),
-    accent    = Color3.fromRGB(110, 158, 255),
-    accent2   = Color3.fromRGB(188, 122, 255),
-    danger    = Color3.fromRGB(255, 90, 110),
-    success   = Color3.fromRGB(88, 220, 160),
+    text      = Color3.fromRGB(240, 245, 255),
+    subtext   = Color3.fromRGB(160, 170, 195),
+    accent    = Color3.fromRGB(120, 180, 255),
+    accent2   = Color3.fromRGB(190, 130, 255),
+    danger    = Color3.fromRGB(255, 100, 120),
+    success   = Color3.fromRGB(80, 220, 160),
 
     W         = 692,
     H         = 480,
@@ -89,6 +85,16 @@ local function stroke(parent, color, transparency, thickness)
     }, parent)
 end
 
+-- 强化文字可读性：加微细描边
+local function makeText(class, props, parent)
+    local t = new(class, props, parent)
+    if t:IsA("TextLabel") or t:IsA("TextButton") then
+        t.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+        t.TextStrokeTransparency = 0.7
+    end
+    return t
+end
+
 local function tween(inst, time, props, style, dir)
     local t = TweenService:Create(
         inst,
@@ -99,15 +105,17 @@ local function tween(inst, time, props, style, dir)
     return t
 end
 
-local function glass(parent, radius)
+-- 液态玻璃容器（透明度加深，背景透出来）
+local function glass(parent, radius, transparency)
     local f = new("Frame", {
         BackgroundColor3 = Theme.bg,
-        BackgroundTransparency = 0.18,
+        BackgroundTransparency = transparency or 0.25,
         BorderSizePixel = 0,
     }, parent)
     corner(f, radius or Theme.RADIUS)
-    stroke(f, Theme.glass, 0.86, 1)
+    stroke(f, Theme.glass, 0.88, 1)
 
+    -- 顶部反光
     local sheen = new("Frame", {
         Size = UDim2.new(1, 0, 0.45, 0),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -123,17 +131,18 @@ local function glass(parent, radius)
         }),
     }, sheen)
 
+    -- 顶部高光条
     local line = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
         Position = UDim2.new(0, 12, 0, 0),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-        BackgroundTransparency = 0.4,
+        BackgroundTransparency = 0.3,
         BorderSizePixel = 0,
     }, f)
     new("UIGradient", {
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0.00, 1.00),
-            NumberSequenceKeypoint.new(0.50, 0.10),
+            NumberSequenceKeypoint.new(0.50, 0.00),
             NumberSequenceKeypoint.new(1.00, 1.00),
         }),
     }, line)
@@ -142,7 +151,7 @@ local function glass(parent, radius)
 end
 
 --============================================================
--- 3. GUI 根
+-- 3. GUI 根 & 背景
 --============================================================
 local function getGuiParent()
     if gethui then
@@ -162,6 +171,27 @@ local gui = new("ScreenGui", {
 })
 gui.Parent = getGuiParent()
 
+-- 3.1 背景图
+local bgImage = new("ImageLabel", {
+    Name = "BgImage",
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1,
+    Image = Config.BgImageId,
+    ScaleType = Enum.ScaleType.Crop,
+    ZIndex = 1,
+}, gui)
+
+-- 3.2 压暗遮罩（让 UI 上的字看得清）
+new("Frame", {
+    Name = "BgOverlay",
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+    BackgroundTransparency = 0.45, -- 0.45 代表 55% 透明，越接近1越透
+    BorderSizePixel = 0,
+    ZIndex = 2,
+}, gui)
+
+-- 屏幕缩放保护
 do
     local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
     local sc = 1
@@ -173,17 +203,15 @@ end
 --============================================================
 -- 4. 主窗口
 --============================================================
-local FINAL_SIZE = UDim2.new(0, Theme.W, 0, Theme.H)
-local FINAL_POS  = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
-
-local win = glass(gui)
+local win = glass(gui, Theme.RADIUS, 0.35)
 win.Name = "MainWindow"
-win.Size = FINAL_SIZE
-win.Position = FINAL_POS
-win.BackgroundTransparency = 0.18
+win.Size = UDim2.new(0, Theme.W, 0, Theme.H)
+win.Position = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
+win.ZIndex = 10
 win.ClipsDescendants = false
 
-local winInner = glass(win)
+-- 内层容器（同样透明）
+local winInner = glass(win, Theme.RADIUS, 0.35)
 winInner.Name = "Inner"
 winInner.Size = UDim2.new(1, 0, 1, 0)
 winInner.BackgroundTransparency = 1
@@ -199,13 +227,15 @@ local sidebar = new("Frame", {
     Size = UDim2.new(0, Theme.SIDEBAR_W, 1, -24),
     Position = UDim2.new(0, 12, 0, 12),
     BackgroundColor3 = Theme.bg2,
-    BackgroundTransparency = 0.25,
+    BackgroundTransparency = 0.45,
     BorderSizePixel = 0,
+    ZIndex = 11,
 }, win)
 corner(sidebar, 12)
 stroke(sidebar, Theme.glass, 0.9, 1)
 
-local logo = new("TextLabel", {
+-- Logo
+local logo = makeText("TextLabel", {
     Size = UDim2.new(1, 0, 0, 56),
     Position = UDim2.new(0, 0, 0, 8),
     BackgroundTransparency = 1,
@@ -214,6 +244,7 @@ local logo = new("TextLabel", {
     TextSize = 26,
     TextColor3 = Theme.text,
     TextXAlignment = Enum.TextXAlignment.Center,
+    ZIndex = 12,
 }, sidebar)
 
 new("UIGradient", {
@@ -221,9 +252,10 @@ new("UIGradient", {
         ColorSequenceKeypoint.new(0.0, Theme.accent),
         ColorSequenceKeypoint.new(1.0, Theme.accent2),
     }),
+    ZIndex = 12,
 }, logo)
 
-new("TextLabel", {
+makeText("TextLabel", {
     Size = UDim2.new(1, 0, 0, 16),
     Position = UDim2.new(0, 0, 0, 56),
     BackgroundTransparency = 1,
@@ -232,6 +264,7 @@ new("TextLabel", {
     TextSize = 12,
     TextColor3 = Theme.subtext,
     TextXAlignment = Enum.TextXAlignment.Center,
+    ZIndex = 12,
 }, sidebar)
 
 local tabBar = new("Frame", {
@@ -239,14 +272,16 @@ local tabBar = new("Frame", {
     Position = UDim2.new(0, 8, 0, 84),
     BackgroundTransparency = 1,
     AutomaticSize = Enum.AutomaticSize.Y,
+    ZIndex = 12,
 }, sidebar)
 
 local content = new("Frame", {
     Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24),
     Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12),
     BackgroundColor3 = Theme.bg2,
-    BackgroundTransparency = 0.35,
+    BackgroundTransparency = 0.45,
     BorderSizePixel = 0,
+    ZIndex = 11,
 }, win)
 corner(content, 12)
 stroke(content, Theme.glass, 0.9, 1)
@@ -261,7 +296,7 @@ local function switchTab(name)
     for n, t in pairs(tabs) do
         t.page.Visible = (n == name)
         if t.button then
-            t.button.BackgroundTransparency = (n == name) and 0.4 or 1
+            t.button.BackgroundTransparency = (n == name) and 0.5 or 1
             t.button.TextColor3 = (n == name) and Theme.text or Theme.subtext
             if t.indicator then
                 t.indicator.Visible = (n == name)
@@ -275,7 +310,7 @@ local function createTab(name, display)
     local count = 0
     for _ in pairs(tabs) do count = count + 1 end
 
-    local btn = new("TextButton", {
+    local btn = makeText("TextButton", {
         Size = UDim2.new(1, 0, 0, 38),
         BackgroundColor3 = Theme.bg3,
         BackgroundTransparency = 1,
@@ -288,10 +323,12 @@ local function createTab(name, display)
         AutoButtonColor = false,
         TextTruncate = Enum.TextTruncate.AtEnd,
         LayoutOrder = count + 1,
+        ZIndex = 12,
     }, tabBar)
     corner(btn, 8)
     new("UIPadding", {
         PaddingLeft = UDim.new(0, 12),
+        ZIndex = 12,
     }, btn)
 
     local ind = new("Frame", {
@@ -300,6 +337,7 @@ local function createTab(name, display)
         BackgroundColor3 = Theme.accent,
         BorderSizePixel = 0,
         Visible = false,
+        ZIndex = 12,
     }, btn)
     corner(ind, 2)
 
@@ -313,11 +351,13 @@ local function createTab(name, display)
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         Visible = false,
+        ZIndex = 12,
     }, content)
 
     new("UIListLayout", {
         Padding = UDim.new(0, 10),
         SortOrder = Enum.SortOrder.LayoutOrder,
+        ZIndex = 12,
     }, page)
 
     tabs[name] = { button = btn, page = page, indicator = ind }
@@ -333,8 +373,9 @@ local function makeSection(parent, title)
     local row = new("Frame", {
         Size = UDim2.new(1, 0, 0, 26),
         BackgroundTransparency = 1,
+        ZIndex = 12,
     }, parent)
-    new("TextLabel", {
+    makeText("TextLabel", {
         Size = UDim2.new(1, 0, 1, 0),
         BackgroundTransparency = 1,
         Font = Theme.fontBold,
@@ -342,6 +383,7 @@ local function makeSection(parent, title)
         TextSize = 12,
         TextColor3 = Theme.subtext,
         TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 12,
     }, row)
     return row
 end
@@ -352,11 +394,12 @@ local function makeToggle(parent, text, default, callback)
         BackgroundColor3 = Theme.bg2,
         BackgroundTransparency = 0.55,
         BorderSizePixel = 0,
+        ZIndex = 12,
     }, parent)
     corner(row, 10)
     stroke(row, Theme.glass, 0.94, 1)
 
-    new("TextLabel", {
+    makeText("TextLabel", {
         Size = UDim2.new(1, -70, 1, 0),
         Position = UDim2.new(0, 14, 0, 0),
         BackgroundTransparency = 1,
@@ -365,6 +408,7 @@ local function makeToggle(parent, text, default, callback)
         TextSize = 14,
         TextColor3 = Theme.text,
         TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 12,
     }, row)
 
     local track = new("Frame", {
@@ -372,6 +416,7 @@ local function makeToggle(parent, text, default, callback)
         Position = UDim2.new(1, -56, 0.5, -11),
         BackgroundColor3 = Theme.bg3,
         BorderSizePixel = 0,
+        ZIndex = 12,
     }, row)
     corner(track, 11)
 
@@ -380,6 +425,7 @@ local function makeToggle(parent, text, default, callback)
         Position = UDim2.new(0, 3, 0.5, -8),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
         BorderSizePixel = 0,
+        ZIndex = 13,
     }, track)
     corner(knob, 8)
     stroke(knob, Theme.bg, 0.5, 1)
@@ -404,6 +450,7 @@ local function makeToggle(parent, text, default, callback)
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
+        ZIndex = 14,
     }, row)
     trackConn(click.MouseButton1Click:Connect(function()
         state = not state
@@ -420,11 +467,12 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         BackgroundColor3 = Theme.bg2,
         BackgroundTransparency = 0.55,
         BorderSizePixel = 0,
+        ZIndex = 12,
     }, parent)
     corner(row, 10)
     stroke(row, Theme.glass, 0.94, 1)
 
-    new("TextLabel", {
+    makeText("TextLabel", {
         Size = UDim2.new(1, -130, 0, 18),
         Position = UDim2.new(0, 14, 0, 8),
         BackgroundTransparency = 1,
@@ -433,9 +481,10 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         TextSize = 13,
         TextColor3 = Theme.text,
         TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 12,
     }, row)
 
-    local valLabel = new("TextLabel", {
+    local valLabel = makeText("TextLabel", {
         Size = UDim2.new(0, 100, 0, 18),
         Position = UDim2.new(1, -114, 0, 8),
         BackgroundTransparency = 1,
@@ -444,6 +493,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         TextSize = 13,
         TextColor3 = Theme.accent,
         TextXAlignment = Enum.TextXAlignment.Right,
+        ZIndex = 12,
     }, row)
 
     local track = new("Frame", {
@@ -451,6 +501,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         Position = UDim2.new(0, 14, 0, 36),
         BackgroundColor3 = Theme.bg3,
         BorderSizePixel = 0,
+        ZIndex = 12,
     }, row)
     corner(track, 3)
 
@@ -460,6 +511,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         Size = UDim2.new(ratio0, 0, 1, 0),
         BackgroundColor3 = Theme.accent,
         BorderSizePixel = 0,
+        ZIndex = 13,
     }, track)
     corner(fill, 3)
     new("UIGradient", {
@@ -467,6 +519,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
             ColorSequenceKeypoint.new(0, Theme.accent),
             ColorSequenceKeypoint.new(1, Theme.accent2),
         }),
+        ZIndex = 13,
     }, fill)
 
     local knob = new("Frame", {
@@ -474,7 +527,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         Position = UDim2.new(ratio0, -7, 0.5, -7),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
         BorderSizePixel = 0,
-        ZIndex = 2,
+        ZIndex = 14,
     }, track)
     corner(knob, 7)
     stroke(knob, Theme.accent, 0.2, 1)
@@ -499,6 +552,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
+        ZIndex = 15,
     }, row)
 
     trackConn(hit.InputBegan:Connect(function(input)
@@ -532,7 +586,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
 end
 
 local function makeButton(parent, text, callback, danger)
-    local row = new("TextButton", {
+    local row = makeText("TextButton", {
         Size = UDim2.new(1, 0, 0, 40),
         BackgroundColor3 = danger and Theme.danger or Theme.bg2,
         BackgroundTransparency = 0.55,
@@ -542,6 +596,7 @@ local function makeButton(parent, text, callback, danger)
         TextSize = 14,
         TextColor3 = danger and Color3.fromRGB(255, 235, 238) or Theme.text,
         AutoButtonColor = false,
+        ZIndex = 12,
     }, parent)
     corner(row, 10)
     stroke(row, danger and Theme.danger or Theme.glass, 0.8, 1)
@@ -561,7 +616,7 @@ local function makeButton(parent, text, callback, danger)
 end
 
 --============================================================
--- 7. 状态
+-- 7. 状态与功能实现
 --============================================================
 local State = {
     speed   = 16,
@@ -572,9 +627,6 @@ local State = {
     esp     = false,
 }
 
---============================================================
--- 8. 功能实现
---============================================================
 local function applyWalkSpeed(char)
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if hum then hum.WalkSpeed = State.speed end
@@ -784,7 +836,7 @@ local function doServerHop()
 end
 
 --============================================================
--- 9. 页面构建
+-- 8. 页面构建
 --============================================================
 local pageMain = createTab("main", "功能")
 
@@ -825,8 +877,9 @@ local pageAuthor = createTab("author", "作者信息")
 local authorCard = new("Frame", {
     Size = UDim2.new(1, 0, 0, 120),
     BackgroundColor3 = Theme.bg2,
-    BackgroundTransparency = 0.35,
+    BackgroundTransparency = 0.45,
     BorderSizePixel = 0,
+    ZIndex = 12,
 }, pageAuthor)
 corner(authorCard, 12)
 stroke(authorCard, Theme.glass, 0.88, 1)
@@ -836,6 +889,7 @@ local avatar = new("Frame", {
     Position = UDim2.new(0, 16, 0.5, -36),
     BackgroundColor3 = Theme.accent,
     BorderSizePixel = 0,
+    ZIndex = 13,
 }, authorCard)
 corner(avatar, 36)
 stroke(avatar, Theme.glass, 0.4, 2)
@@ -844,18 +898,20 @@ new("UIGradient", {
         ColorSequenceKeypoint.new(0, Theme.accent),
         ColorSequenceKeypoint.new(1, Theme.accent2),
     }),
+    ZIndex = 13,
 }, avatar)
 
-new("TextLabel", {
+makeText("TextLabel", {
     Size = UDim2.new(1, 0, 1, 0),
     BackgroundTransparency = 1,
     Font = Theme.fontBold,
     Text = "零",
     TextSize = 32,
     TextColor3 = Theme.text,
+    ZIndex = 14,
 }, avatar)
 
-new("TextLabel", {
+makeText("TextLabel", {
     Size = UDim2.new(1, -110, 0, 26),
     Position = UDim2.new(0, 104, 0, 28),
     BackgroundTransparency = 1,
@@ -864,9 +920,10 @@ new("TextLabel", {
     TextSize = 20,
     TextColor3 = Theme.text,
     TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 13,
 }, authorCard)
 
-new("TextLabel", {
+makeText("TextLabel", {
     Size = UDim2.new(1, -110, 0, 20),
     Position = UDim2.new(0, 104, 0, 56),
     BackgroundTransparency = 1,
@@ -875,17 +932,19 @@ new("TextLabel", {
     TextSize = 13,
     TextColor3 = Theme.subtext,
     TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 13,
 }, authorCard)
 
-new("TextLabel", {
+makeText("TextLabel", {
     Size = UDim2.new(1, -110, 0, 18),
     Position = UDim2.new(0, 104, 0, 78),
     BackgroundTransparency = 1,
     Font = Theme.fontSemi,
-    Text = "版本 v1.0.2",
+    Text = "版本 v1.1.0",
     TextSize = 12,
     TextColor3 = Theme.accent,
     TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 13,
 }, authorCard)
 
 local function makeInfoRow(parent, key, value, accent)
@@ -894,11 +953,12 @@ local function makeInfoRow(parent, key, value, accent)
         BackgroundColor3 = Theme.bg2,
         BackgroundTransparency = 0.55,
         BorderSizePixel = 0,
+        ZIndex = 12,
     }, parent)
     corner(row, 10)
     stroke(row, Theme.glass, 0.94, 1)
 
-    new("TextLabel", {
+    makeText("TextLabel", {
         Size = UDim2.new(0.42, 0, 1, 0),
         Position = UDim2.new(0, 14, 0, 0),
         BackgroundTransparency = 1,
@@ -907,9 +967,10 @@ local function makeInfoRow(parent, key, value, accent)
         TextSize = 13,
         TextColor3 = Theme.subtext,
         TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 13,
     }, row)
 
-    new("TextLabel", {
+    makeText("TextLabel", {
         Size = UDim2.new(0.58, -14, 1, 0),
         Position = UDim2.new(0.42, 0, 0, 0),
         BackgroundTransparency = 1,
@@ -919,6 +980,7 @@ local function makeInfoRow(parent, key, value, accent)
         TextColor3 = accent or Theme.text,
         TextXAlignment = Enum.TextXAlignment.Right,
         TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 13,
     }, row)
 
     return row
@@ -928,7 +990,7 @@ makeSection(pageAuthor, "作者信息")
 makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
 makeInfoRow(pageAuthor, "身份", "SA HUB 开发者")
 makeInfoRow(pageAuthor, "脚本", "SA HUB")
-makeInfoRow(pageAuthor, "版本", "v1.0.2", Theme.accent)
+makeInfoRow(pageAuthor, "版本", "v1.1.0", Theme.accent)
 makeInfoRow(pageAuthor, "发布日期", "2024-XX-XX")
 makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 makeInfoRow(pageAuthor, "GitHub", "[待填写]", Theme.accent)
@@ -939,10 +1001,11 @@ local note = new("Frame", {
     BackgroundColor3 = Theme.bg2,
     BackgroundTransparency = 0.55,
     BorderSizePixel = 0,
+    ZIndex = 12,
 }, pageAuthor)
 corner(note, 10)
 stroke(note, Theme.glass, 0.94, 1)
-new("TextLabel", {
+makeText("TextLabel", {
     Size = UDim2.new(1, -28, 1, -20),
     Position = UDim2.new(0, 14, 0, 10),
     BackgroundTransparency = 1,
@@ -953,12 +1016,13 @@ new("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left,
     TextYAlignment = Enum.TextYAlignment.Top,
     TextWrapped = true,
+    ZIndex = 13,
 }, note)
 
 switchTab("main")
 
 --============================================================
--- 10. 拖拽窗口
+-- 9. 拖拽窗口
 --============================================================
 do
     local dragging = false
@@ -970,7 +1034,7 @@ do
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        ZIndex = 5,
+        ZIndex = 20, -- 保证拖拽区在最上层
     }, win)
 
     trackConn(dragArea.InputBegan:Connect(function(input)
@@ -1002,156 +1066,7 @@ do
 end
 
 --============================================================
--- 11. 启动动画（容错版，不阻塞主流程）
---============================================================
-do
-    -- 1. 收集所有控件的终态
-    local finalBg   = {}
-    local finalText = {}
-    for _, d in ipairs(win:GetDescendants()) do
-        if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
-            finalBg[d] = d.BackgroundTransparency
-        end
-        if d:IsA("TextLabel") then
-            finalText[d] = d.TextTransparency
-        end
-    end
-    finalBg[win] = 0.18
-
-    -- 2. 记录所有活动 tween，方便强制取消
-    local activeTweens = {}
-    local function trackTween(t)
-        table.insert(activeTweens, t)
-        t.Completed:Connect(function()
-            for i, v in ipairs(activeTweens) do
-                if v == t then table.remove(activeTweens, i) break end
-            end
-        end)
-        return t
-    end
-
-    local function cancelAllTweens()
-        for _, t in ipairs(activeTweens) do
-            pcall(function() t:Cancel() end)
-        end
-        activeTweens = {}
-    end
-
-    -- 3. snap 到终态：无条件、幂等
-    local snapped = false
-    local function snapToFinal()
-        if snapped then return end
-        snapped = true
-        pcall(function()
-            cancelAllTweens()
-            win.Size = FINAL_SIZE
-            win.Position = FINAL_POS
-            win.BackgroundTransparency = 0.18
-            for d, t in pairs(finalBg) do
-                if d and d.Parent then
-                    pcall(function() d.BackgroundTransparency = t end)
-                end
-            end
-            for d, t in pairs(finalText) do
-                if d and d.Parent then
-                    pcall(function() d.TextTransparency = t end)
-                end
-            end
-        end)
-    end
-
-    -- 4. 立即 snap：主流程到这里 UI 就已经是完整终态
-    snapToFinal()
-
-    -- 5. 动画：单独协程，出错不冒泡
-    if Config.showSplash then
-        snapped = false   -- 允许动画重演一次
-
-        -- watchdog：到点不管动画跑到哪，强制 snap
-        task.delay(Config.splashTimeout, function()
-            if not snapped then
-                warn("[SA HUB] splash timeout, snapping to final state")
-            end
-            snapToFinal()
-        end)
-
-        task.spawn(function()
-            local ok, err = pcall(function()
-                -- 设到起始态
-                snapped = false
-                local START_SIZE = UDim2.new(0, Theme.W * 0.85, 0, Theme.H * 0.85)
-                local START_POS  = UDim2.new(0.5, -Theme.W * 0.425, 0.5, -Theme.H * 0.425 + 18)
-
-                win.Size = START_SIZE
-                win.Position = START_POS
-                for d in pairs(finalBg) do
-                    if d and d.Parent then
-                        pcall(function()
-                            d.BackgroundTransparency = math.min(1, (finalBg[d] or 0) + 0.6)
-                        end)
-                    end
-                end
-                for d in pairs(finalText) do
-                    if d and d.Parent then
-                        pcall(function() d.TextTransparency = 1 end)
-                    end
-                end
-
-                task.wait(0.05)
-
-                -- 窗口本体 tween
-                local tw = trackTween(tween(win, 0.55, {
-                    Size = FINAL_SIZE,
-                    Position = FINAL_POS,
-                    BackgroundTransparency = 0.18,
-                }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
-
-                -- 内容延迟淡入
-                task.delay(0.15, function()
-                    if snapped then return end
-                    pcall(function()
-                        for d, t in pairs(finalBg) do
-                            if d and d.Parent then
-                                trackTween(tween(d, 0.45, { BackgroundTransparency = t }))
-                            end
-                        end
-                        for d, t in pairs(finalText) do
-                            if d and d.Parent then
-                                trackTween(tween(d, 0.45, { TextTransparency = t }))
-                            end
-                        end
-                    end)
-                end)
-
-                tw.Completed:Wait()
-            end)
-
-            if not ok then
-                warn("[SA HUB] splash animation failed: " .. tostring(err))
-            end
-            -- 无论成败，最后一定 snap
-            snapToFinal()
-        end)
-    end
-
-    -- 6. logo 脉动：独立于动画，动画结束后接管
-    task.spawn(function()
-        task.wait(Config.showSplash and 0.75 or 0)
-        while win.Parent do
-            pcall(function()
-                tween(logo, 0.9, { TextTransparency = 0.15 })
-            end)
-            task.wait(0.9)
-            pcall(function()
-                tween(logo, 0.9, { TextTransparency = 0 })
-            end)
-            task.wait(0.9)
-        end
-    end)
-end
-
---============================================================
--- 12. 角色重生 hook
+-- 10. 角色重生 hook 与卸载
 --============================================================
 trackConn(LP.CharacterAdded:Connect(function(char)
     task.wait(0.8)
@@ -1171,9 +1086,6 @@ if LP.Character then
     applyJumpPower(LP.Character)
 end
 
---============================================================
--- 13. 卸载器
---============================================================
 local function destroy()
     pcall(function()
         for _, c in ipairs(GlobalConns) do
@@ -1209,4 +1121,4 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     end
 end))
 
-print("[SA HUB] 加载完成 · by 零屿 · v1.0.2")
+print("[SA HUB] 加载完成 · by 零屿 · v1.1.0 (背景图版)")
