@@ -1,22 +1,17 @@
 --============================================================
 --  SA HUB  —  Roblox 通用工具集
 --  Author : 零屿
---  Version: 1.1.0  (液态玻璃背景图版)
+--  Version: 1.1.1  (修复空白 Bug，无背景图版)
 --============================================================
 
 --============================================================
--- 0. 配置与服务
+-- 0. 服务与环境
 --============================================================
-local Config = {
-    BgImageId = "rbxassetid://137308655342978", -- 替换成你的图片ID
-}
-
 local Players          = game:GetService("Players")
 local TweenService     = game:GetService("TweenService")
 local RunService       = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TeleportService  = game:GetService("TeleportService")
-local Lighting         = game:GetService("Lighting")
 
 local LP = Players.LocalPlayer
 
@@ -38,7 +33,7 @@ end
 -- 1. 主题
 --============================================================
 local Theme = {
-    bg        = Color3.fromRGB(18, 20, 28),   -- 偏青灰，让背景透色更自然
+    bg        = Color3.fromRGB(18, 20, 28),   -- 深青灰
     bg2       = Color3.fromRGB(26, 30, 42),
     bg3       = Color3.fromRGB(36, 42, 58),
     glass     = Color3.fromRGB(255, 255, 255),
@@ -47,12 +42,10 @@ local Theme = {
     accent    = Color3.fromRGB(120, 180, 255),
     accent2   = Color3.fromRGB(190, 130, 255),
     danger    = Color3.fromRGB(255, 100, 120),
-    success   = Color3.fromRGB(80, 220, 160),
 
     W         = 692,
     H         = 480,
     SIDEBAR_W = 184,
-    PAD       = 14,
     RADIUS    = 14,
 
     fontBold  = Enum.Font.SourceSansBold,
@@ -85,7 +78,7 @@ local function stroke(parent, color, transparency, thickness)
     }, parent)
 end
 
--- 强化文字可读性：加微细描边
+-- 文字增强：加微细黑边，防止在亮色游戏背景下看不清
 local function makeText(class, props, parent)
     local t = new(class, props, parent)
     if t:IsA("TextLabel") or t:IsA("TextButton") then
@@ -105,11 +98,11 @@ local function tween(inst, time, props, style, dir)
     return t
 end
 
--- 液态玻璃容器（透明度加深，背景透出来）
+-- 液态玻璃容器
 local function glass(parent, radius, transparency)
     local f = new("Frame", {
         BackgroundColor3 = Theme.bg,
-        BackgroundTransparency = transparency or 0.25,
+        BackgroundTransparency = transparency or 0.35,
         BorderSizePixel = 0,
     }, parent)
     corner(f, radius or Theme.RADIUS)
@@ -151,7 +144,7 @@ local function glass(parent, radius, transparency)
 end
 
 --============================================================
--- 3. GUI 根 & 背景
+-- 3. GUI 根 & 动态缩放
 --============================================================
 local function getGuiParent()
     if gethui then
@@ -166,38 +159,23 @@ end
 local gui = new("ScreenGui", {
     Name = "SA_HUB",
     ResetOnSpawn = false,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling, -- 使用默认层级模式
     IgnoreGuiInset = true,
 })
 gui.Parent = getGuiParent()
 
--- 3.1 背景图
-local bgImage = new("ImageLabel", {
-    Name = "BgImage",
-    Size = UDim2.new(1, 0, 1, 0),
-    BackgroundTransparency = 1,
-    Image = Config.BgImageId,
-    ScaleType = Enum.ScaleType.Crop,
-    ZIndex = 1,
-}, gui)
-
--- 3.2 压暗遮罩（让 UI 上的字看得清）
-new("Frame", {
-    Name = "BgOverlay",
-    Size = UDim2.new(1, 0, 1, 0),
-    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-    BackgroundTransparency = 0.45, -- 0.45 代表 55% 透明，越接近1越透
-    BorderSizePixel = 0,
-    ZIndex = 2,
-}, gui)
-
--- 屏幕缩放保护
-do
+-- 动态自适应屏幕缩放
+local uiScale = new("UIScale", { Scale = 1 }, gui)
+local function updateScale()
     local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-    local sc = 1
-    if vp.X < 760 then sc = vp.X / 760 end
-    if vp.Y < 540 then sc = math.min(sc, vp.Y / 540) end
-    new("UIScale", { Scale = sc }, gui)
+    local wScale = vp.X / (Theme.W + 40)
+    local hScale = vp.Y / (Theme.H + 40)
+    local sc = math.min(wScale, hScale)
+    uiScale.Scale = math.min(sc, 1) -- 最大不超过 1
+end
+updateScale()
+if workspace.CurrentCamera then
+    trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
 end
 
 --============================================================
@@ -207,20 +185,7 @@ local win = glass(gui, Theme.RADIUS, 0.35)
 win.Name = "MainWindow"
 win.Size = UDim2.new(0, Theme.W, 0, Theme.H)
 win.Position = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
-win.ZIndex = 10
 win.ClipsDescendants = false
-
--- 内层容器（同样透明）
-local winInner = glass(win, Theme.RADIUS, 0.35)
-winInner.Name = "Inner"
-winInner.Size = UDim2.new(1, 0, 1, 0)
-winInner.BackgroundTransparency = 1
-
-for _, c in ipairs(win:GetChildren()) do
-    if c:IsA("Frame") or c:IsA("UIGradient") or c:IsA("UIStroke") then
-        if c.Name ~= "Inner" then c.Visible = false end
-    end
-end
 
 -- 侧边栏
 local sidebar = new("Frame", {
@@ -229,7 +194,6 @@ local sidebar = new("Frame", {
     BackgroundColor3 = Theme.bg2,
     BackgroundTransparency = 0.45,
     BorderSizePixel = 0,
-    ZIndex = 11,
 }, win)
 corner(sidebar, 12)
 stroke(sidebar, Theme.glass, 0.9, 1)
@@ -244,7 +208,6 @@ local logo = makeText("TextLabel", {
     TextSize = 26,
     TextColor3 = Theme.text,
     TextXAlignment = Enum.TextXAlignment.Center,
-    ZIndex = 12,
 }, sidebar)
 
 new("UIGradient", {
@@ -252,7 +215,6 @@ new("UIGradient", {
         ColorSequenceKeypoint.new(0.0, Theme.accent),
         ColorSequenceKeypoint.new(1.0, Theme.accent2),
     }),
-    ZIndex = 12,
 }, logo)
 
 makeText("TextLabel", {
@@ -264,7 +226,6 @@ makeText("TextLabel", {
     TextSize = 12,
     TextColor3 = Theme.subtext,
     TextXAlignment = Enum.TextXAlignment.Center,
-    ZIndex = 12,
 }, sidebar)
 
 local tabBar = new("Frame", {
@@ -272,16 +233,15 @@ local tabBar = new("Frame", {
     Position = UDim2.new(0, 8, 0, 84),
     BackgroundTransparency = 1,
     AutomaticSize = Enum.AutomaticSize.Y,
-    ZIndex = 12,
 }, sidebar)
 
+-- 内容区
 local content = new("Frame", {
     Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24),
     Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12),
     BackgroundColor3 = Theme.bg2,
     BackgroundTransparency = 0.45,
     BorderSizePixel = 0,
-    ZIndex = 11,
 }, win)
 corner(content, 12)
 stroke(content, Theme.glass, 0.9, 1)
@@ -323,12 +283,10 @@ local function createTab(name, display)
         AutoButtonColor = false,
         TextTruncate = Enum.TextTruncate.AtEnd,
         LayoutOrder = count + 1,
-        ZIndex = 12,
     }, tabBar)
     corner(btn, 8)
     new("UIPadding", {
         PaddingLeft = UDim.new(0, 12),
-        ZIndex = 12,
     }, btn)
 
     local ind = new("Frame", {
@@ -337,7 +295,6 @@ local function createTab(name, display)
         BackgroundColor3 = Theme.accent,
         BorderSizePixel = 0,
         Visible = false,
-        ZIndex = 12,
     }, btn)
     corner(ind, 2)
 
@@ -351,13 +308,11 @@ local function createTab(name, display)
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         Visible = false,
-        ZIndex = 12,
     }, content)
 
     new("UIListLayout", {
         Padding = UDim.new(0, 10),
         SortOrder = Enum.SortOrder.LayoutOrder,
-        ZIndex = 12,
     }, page)
 
     tabs[name] = { button = btn, page = page, indicator = ind }
@@ -373,7 +328,6 @@ local function makeSection(parent, title)
     local row = new("Frame", {
         Size = UDim2.new(1, 0, 0, 26),
         BackgroundTransparency = 1,
-        ZIndex = 12,
     }, parent)
     makeText("TextLabel", {
         Size = UDim2.new(1, 0, 1, 0),
@@ -383,7 +337,6 @@ local function makeSection(parent, title)
         TextSize = 12,
         TextColor3 = Theme.subtext,
         TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 12,
     }, row)
     return row
 end
@@ -394,7 +347,6 @@ local function makeToggle(parent, text, default, callback)
         BackgroundColor3 = Theme.bg2,
         BackgroundTransparency = 0.55,
         BorderSizePixel = 0,
-        ZIndex = 12,
     }, parent)
     corner(row, 10)
     stroke(row, Theme.glass, 0.94, 1)
@@ -408,7 +360,6 @@ local function makeToggle(parent, text, default, callback)
         TextSize = 14,
         TextColor3 = Theme.text,
         TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 12,
     }, row)
 
     local track = new("Frame", {
@@ -416,7 +367,6 @@ local function makeToggle(parent, text, default, callback)
         Position = UDim2.new(1, -56, 0.5, -11),
         BackgroundColor3 = Theme.bg3,
         BorderSizePixel = 0,
-        ZIndex = 12,
     }, row)
     corner(track, 11)
 
@@ -425,7 +375,6 @@ local function makeToggle(parent, text, default, callback)
         Position = UDim2.new(0, 3, 0.5, -8),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
         BorderSizePixel = 0,
-        ZIndex = 13,
     }, track)
     corner(knob, 8)
     stroke(knob, Theme.bg, 0.5, 1)
@@ -450,7 +399,6 @@ local function makeToggle(parent, text, default, callback)
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        ZIndex = 14,
     }, row)
     trackConn(click.MouseButton1Click:Connect(function()
         state = not state
@@ -467,7 +415,6 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         BackgroundColor3 = Theme.bg2,
         BackgroundTransparency = 0.55,
         BorderSizePixel = 0,
-        ZIndex = 12,
     }, parent)
     corner(row, 10)
     stroke(row, Theme.glass, 0.94, 1)
@@ -481,7 +428,6 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         TextSize = 13,
         TextColor3 = Theme.text,
         TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 12,
     }, row)
 
     local valLabel = makeText("TextLabel", {
@@ -493,7 +439,6 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         TextSize = 13,
         TextColor3 = Theme.accent,
         TextXAlignment = Enum.TextXAlignment.Right,
-        ZIndex = 12,
     }, row)
 
     local track = new("Frame", {
@@ -501,7 +446,6 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         Position = UDim2.new(0, 14, 0, 36),
         BackgroundColor3 = Theme.bg3,
         BorderSizePixel = 0,
-        ZIndex = 12,
     }, row)
     corner(track, 3)
 
@@ -511,7 +455,6 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         Size = UDim2.new(ratio0, 0, 1, 0),
         BackgroundColor3 = Theme.accent,
         BorderSizePixel = 0,
-        ZIndex = 13,
     }, track)
     corner(fill, 3)
     new("UIGradient", {
@@ -519,7 +462,6 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
             ColorSequenceKeypoint.new(0, Theme.accent),
             ColorSequenceKeypoint.new(1, Theme.accent2),
         }),
-        ZIndex = 13,
     }, fill)
 
     local knob = new("Frame", {
@@ -527,7 +469,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         Position = UDim2.new(ratio0, -7, 0.5, -7),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
         BorderSizePixel = 0,
-        ZIndex = 14,
+        ZIndex = 2,
     }, track)
     corner(knob, 7)
     stroke(knob, Theme.accent, 0.2, 1)
@@ -545,14 +487,12 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
     end
 
     local dragging = false
-
     local hit = new("TextButton", {
         Size = UDim2.new(1, 0, 0, 20),
         Position = UDim2.new(0, 0, 0, 28),
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        ZIndex = 15,
     }, row)
 
     trackConn(hit.InputBegan:Connect(function(input)
@@ -596,7 +536,6 @@ local function makeButton(parent, text, callback, danger)
         TextSize = 14,
         TextColor3 = danger and Color3.fromRGB(255, 235, 238) or Theme.text,
         AutoButtonColor = false,
-        ZIndex = 12,
     }, parent)
     corner(row, 10)
     stroke(row, danger and Theme.danger or Theme.glass, 0.8, 1)
@@ -879,7 +818,6 @@ local authorCard = new("Frame", {
     BackgroundColor3 = Theme.bg2,
     BackgroundTransparency = 0.45,
     BorderSizePixel = 0,
-    ZIndex = 12,
 }, pageAuthor)
 corner(authorCard, 12)
 stroke(authorCard, Theme.glass, 0.88, 1)
@@ -889,7 +827,6 @@ local avatar = new("Frame", {
     Position = UDim2.new(0, 16, 0.5, -36),
     BackgroundColor3 = Theme.accent,
     BorderSizePixel = 0,
-    ZIndex = 13,
 }, authorCard)
 corner(avatar, 36)
 stroke(avatar, Theme.glass, 0.4, 2)
@@ -898,7 +835,6 @@ new("UIGradient", {
         ColorSequenceKeypoint.new(0, Theme.accent),
         ColorSequenceKeypoint.new(1, Theme.accent2),
     }),
-    ZIndex = 13,
 }, avatar)
 
 makeText("TextLabel", {
@@ -908,7 +844,6 @@ makeText("TextLabel", {
     Text = "零",
     TextSize = 32,
     TextColor3 = Theme.text,
-    ZIndex = 14,
 }, avatar)
 
 makeText("TextLabel", {
@@ -920,7 +855,6 @@ makeText("TextLabel", {
     TextSize = 20,
     TextColor3 = Theme.text,
     TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 13,
 }, authorCard)
 
 makeText("TextLabel", {
@@ -932,7 +866,6 @@ makeText("TextLabel", {
     TextSize = 13,
     TextColor3 = Theme.subtext,
     TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 13,
 }, authorCard)
 
 makeText("TextLabel", {
@@ -940,11 +873,10 @@ makeText("TextLabel", {
     Position = UDim2.new(0, 104, 0, 78),
     BackgroundTransparency = 1,
     Font = Theme.fontSemi,
-    Text = "版本 v1.1.0",
+    Text = "版本 v1.1.1",
     TextSize = 12,
     TextColor3 = Theme.accent,
     TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 13,
 }, authorCard)
 
 local function makeInfoRow(parent, key, value, accent)
@@ -953,7 +885,6 @@ local function makeInfoRow(parent, key, value, accent)
         BackgroundColor3 = Theme.bg2,
         BackgroundTransparency = 0.55,
         BorderSizePixel = 0,
-        ZIndex = 12,
     }, parent)
     corner(row, 10)
     stroke(row, Theme.glass, 0.94, 1)
@@ -967,7 +898,6 @@ local function makeInfoRow(parent, key, value, accent)
         TextSize = 13,
         TextColor3 = Theme.subtext,
         TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 13,
     }, row)
 
     makeText("TextLabel", {
@@ -980,7 +910,6 @@ local function makeInfoRow(parent, key, value, accent)
         TextColor3 = accent or Theme.text,
         TextXAlignment = Enum.TextXAlignment.Right,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        ZIndex = 13,
     }, row)
 
     return row
@@ -990,7 +919,7 @@ makeSection(pageAuthor, "作者信息")
 makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
 makeInfoRow(pageAuthor, "身份", "SA HUB 开发者")
 makeInfoRow(pageAuthor, "脚本", "SA HUB")
-makeInfoRow(pageAuthor, "版本", "v1.1.0", Theme.accent)
+makeInfoRow(pageAuthor, "版本", "v1.1.1", Theme.accent)
 makeInfoRow(pageAuthor, "发布日期", "2024-XX-XX")
 makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 makeInfoRow(pageAuthor, "GitHub", "[待填写]", Theme.accent)
@@ -1001,7 +930,6 @@ local note = new("Frame", {
     BackgroundColor3 = Theme.bg2,
     BackgroundTransparency = 0.55,
     BorderSizePixel = 0,
-    ZIndex = 12,
 }, pageAuthor)
 corner(note, 10)
 stroke(note, Theme.glass, 0.94, 1)
@@ -1016,7 +944,6 @@ makeText("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left,
     TextYAlignment = Enum.TextYAlignment.Top,
     TextWrapped = true,
-    ZIndex = 13,
 }, note)
 
 switchTab("main")
@@ -1034,7 +961,7 @@ do
         BackgroundTransparency = 1,
         Text = "",
         AutoButtonColor = false,
-        ZIndex = 20, -- 保证拖拽区在最上层
+        ZIndex = 5, -- 相对父级 win 的 ZIndex，只盖住顶部的 44 像素
     }, win)
 
     trackConn(dragArea.InputBegan:Connect(function(input)
@@ -1121,4 +1048,4 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     end
 end))
 
-print("[SA HUB] 加载完成 · by 零屿 · v1.1.0 (背景图版)")
+print("[SA HUB] 加载完成 · by 零屿 · v1.1.1 (无背景修复版)")
