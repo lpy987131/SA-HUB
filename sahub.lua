@@ -1,7 +1,7 @@
 --============================================================
 --  SA HUB  —  Roblox 通用工具集
 --  Author : 零屿
---  Version: 1.0.1  (修复版)
+--  Version: 1.0.2  (启动动画容错版)
 --  单文件脚本。上传 GitHub → 取 raw 链接 → loadstring 即可。
 --============================================================
 
@@ -17,7 +17,13 @@ local Lighting         = game:GetService("Lighting")
 
 local LP = Players.LocalPlayer
 
--- 防重复加载：旧实例先销毁
+-- 顶部配置：爸爸只改这里
+local Config = {
+    showSplash    = true,   -- false = 完全不播启动动画，UI 立即完整显示
+    splashTimeout = 1.2,    -- 秒，动画超时强制结束并 snap 到终态
+}
+
+-- 防重复加载
 if getgenv then
     if type(getgenv().SA_HUB_DESTROY) == "function" then
         pcall(getgenv().SA_HUB_DESTROY)
@@ -25,7 +31,7 @@ if getgenv then
     getgenv().SA_HUB_LOADED = true
 end
 
--- 全局连接收集器：UI 销毁时统一断开
+-- 全局连接收集器
 local GlobalConns = {}
 local function trackConn(c)
     table.insert(GlobalConns, c)
@@ -93,7 +99,6 @@ local function tween(inst, time, props, style, dir)
     return t
 end
 
--- 液态玻璃容器
 local function glass(parent, radius)
     local f = new("Frame", {
         BackgroundColor3 = Theme.bg,
@@ -157,7 +162,6 @@ local gui = new("ScreenGui", {
 })
 gui.Parent = getGuiParent()
 
--- 屏幕缩放保护
 do
     local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
     local sc = 1
@@ -169,11 +173,14 @@ end
 --============================================================
 -- 4. 主窗口
 --============================================================
+local FINAL_SIZE = UDim2.new(0, Theme.W, 0, Theme.H)
+local FINAL_POS  = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
+
 local win = glass(gui)
 win.Name = "MainWindow"
-win.Size = UDim2.new(0, Theme.W * 0.85, 0, Theme.H * 0.85)
-win.Position = UDim2.new(0.5, -Theme.W * 0.425, 0.5, -Theme.H * 0.425)
-win.BackgroundTransparency = 1
+win.Size = FINAL_SIZE
+win.Position = FINAL_POS
+win.BackgroundTransparency = 0.18
 win.ClipsDescendants = false
 
 local winInner = glass(win)
@@ -198,7 +205,6 @@ local sidebar = new("Frame", {
 corner(sidebar, 12)
 stroke(sidebar, Theme.glass, 0.9, 1)
 
--- Logo
 local logo = new("TextLabel", {
     Size = UDim2.new(1, 0, 0, 56),
     Position = UDim2.new(0, 0, 0, 8),
@@ -228,7 +234,6 @@ new("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Center,
 }, sidebar)
 
--- Tab 容器
 local tabBar = new("Frame", {
     Size = UDim2.new(1, -16, 0, 0),
     Position = UDim2.new(0, 8, 0, 84),
@@ -236,7 +241,6 @@ local tabBar = new("Frame", {
     AutomaticSize = Enum.AutomaticSize.Y,
 }, sidebar)
 
--- 内容区
 local content = new("Frame", {
     Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24),
     Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12),
@@ -268,7 +272,6 @@ local function switchTab(name)
 end
 
 local function createTab(name, display)
-    -- 先数已有 tab，再赋值 LayoutOrder，避免把自己算进去
     local count = 0
     for _ in pairs(tabs) do count = count + 1 end
 
@@ -326,7 +329,6 @@ end
 --============================================================
 -- 6. 控件工厂
 --============================================================
-
 local function makeSection(parent, title)
     local row = new("Frame", {
         Size = UDim2.new(1, 0, 0, 26),
@@ -562,12 +564,12 @@ end
 -- 7. 状态
 --============================================================
 local State = {
-    speed      = 16,
-    jump       = 50,
-    fly        = false,
-    noclip     = false,
-    infJump    = false,
-    esp        = false,
+    speed   = 16,
+    jump    = 50,
+    fly     = false,
+    noclip  = false,
+    infJump = false,
+    esp     = false,
 }
 
 --============================================================
@@ -586,13 +588,8 @@ local function applyJumpPower(char)
     end
 end
 
--- 8.2 Fly
-local Fly = {
-    enabled = false,
-    bv      = nil,
-    speed   = 50,
-}
-
+-- Fly
+local Fly = { enabled = false, bv = nil, speed = 50 }
 local flyKeys = { W = false, A = false, S = false, D = false, Up = false, Down = false }
 
 trackConn(UserInputService.InputBegan:Connect(function(input, gp)
@@ -608,7 +605,7 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     end
 end))
 
-trackConn(UserInputService.InputEnded:Connect(function(input, gp)
+trackConn(UserInputService.InputEnded:Connect(function(input)
     local k = input.KeyCode
     if k == Enum.KeyCode.W then flyKeys.W = false
     elseif k == Enum.KeyCode.A then flyKeys.A = false
@@ -639,44 +636,36 @@ trackConn(RunService.RenderStepped:Connect(function()
     Fly.bv.Velocity = move
 end))
 
+local function mountFly()
+    local char = LP.Character
+    local hrp  = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return false end
+    local old = hrp:FindFirstChild("SAHUB_FLY")
+    if old then old:Destroy() end
+    Fly.bv = new("BodyVelocity", {
+        Name = "SAHUB_FLY",
+        MaxForce = Vector3.new(1e5, 1e5, 1e5),
+        Velocity = Vector3.new(),
+    }, hrp)
+    return true
+end
+
 local function setFly(state)
     Fly.enabled = state
     if state then
-        local char = LP.Character
-        local hrp  = char and char:FindFirstChild("HumanoidRootPart")
-        if not hrp then
-            -- 重生瞬间 Character 还没挂上，延迟重试一次
+        if not mountFly() then
             task.delay(1, function()
-                local c2 = LP.Character
-                local h2 = c2 and c2:FindFirstChild("HumanoidRootPart")
-                if h2 and Fly.enabled then
-                    local old = h2:FindFirstChild("SAHUB_FLY")
-                    if old then old:Destroy() end
-                    Fly.bv = new("BodyVelocity", {
-                        Name = "SAHUB_FLY",
-                        MaxForce = Vector3.new(1e5, 1e5, 1e5),
-                        Velocity = Vector3.new(),
-                    }, h2)
-                end
+                if Fly.enabled then mountFly() end
             end)
-            return true
         end
-        local old = hrp:FindFirstChild("SAHUB_FLY")
-        if old then old:Destroy() end
-        Fly.bv = new("BodyVelocity", {
-            Name = "SAHUB_FLY",
-            MaxForce = Vector3.new(1e5, 1e5, 1e5),
-            Velocity = Vector3.new(),
-        }, hrp)
     else
         if Fly.bv then Fly.bv:Destroy() Fly.bv = nil end
-        -- 清空按键状态，避免重生后残留
         for k in pairs(flyKeys) do flyKeys[k] = false end
     end
     return true
 end
 
--- 8.3 Noclip
+-- Noclip
 local noclipConn = nil
 
 local function setNoclip(state)
@@ -698,7 +687,7 @@ local function setNoclip(state)
     return true
 end
 
--- 8.4 Infinite Jump
+-- Infinite Jump
 local infJumpConn = nil
 
 local function setInfJump(state)
@@ -708,9 +697,7 @@ local function setInfJump(state)
         infJumpConn = trackConn(UserInputService.JumpRequest:Connect(function()
             local char = LP.Character
             local hum  = char and char:FindFirstChildOfClass("Humanoid")
-            if hum then
-                hum:ChangeState(Enum.HumanoidStateType.Jumping)
-            end
+            if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
         end))
     else
         if infJumpConn then infJumpConn:Disconnect() infJumpConn = nil end
@@ -718,7 +705,7 @@ local function setInfJump(state)
     return true
 end
 
--- 8.5 ESP
+-- ESP
 local espConns = {}
 
 local function attachESP(char)
@@ -767,14 +754,13 @@ local function setESP(state)
     return true
 end
 
--- 8.6 Rejoin
+-- Rejoin / Server Hop
 local function doRejoin()
     pcall(function()
         TeleportService:Teleport(game.PlaceId, LP)
     end)
 end
 
--- 8.7 Server Hop
 local function doServerHop()
     local ok = pcall(function()
         local http = game:GetService("HttpService")
@@ -811,22 +797,15 @@ makeSlider(pageMain, "JumpPower", 50, 500, State.jump, function(v)
     State.jump = v
     applyJumpPower(LP.Character)
 end)
-
 makeToggle(pageMain, "Fly（WASD 移动，Space 上，Shift 下）", false, function(v)
-    local ok = setFly(v)
-    if not ok and v then
-        warn("[SA HUB] Fly 需要角色已加载")
-    end
+    setFly(v)
 end)
-
 makeSlider(pageMain, "Fly 速度", 10, 300, Fly.speed, function(v)
     Fly.speed = v
 end)
-
 makeToggle(pageMain, "Noclip（穿墙）", false, function(v)
     setNoclip(v)
 end)
-
 makeToggle(pageMain, "Infinite Jump（无限跳）", false, function(v)
     setInfJump(v)
 end)
@@ -837,12 +816,8 @@ makeToggle(pageMain, "ESP（玩家高亮）", false, function(v)
 end)
 
 makeSection(pageMain, "工具")
-makeButton(pageMain, "Rejoin（重新进入）", function()
-    doRejoin()
-end)
-makeButton(pageMain, "Server Hop（换服务器）", function()
-    doServerHop()
-end)
+makeButton(pageMain, "Rejoin（重新进入）", doRejoin)
+makeButton(pageMain, "Server Hop（换服务器）", doServerHop)
 
 -- 作者页
 local pageAuthor = createTab("author", "作者信息")
@@ -907,7 +882,7 @@ new("TextLabel", {
     Position = UDim2.new(0, 104, 0, 78),
     BackgroundTransparency = 1,
     Font = Theme.fontSemi,
-    Text = "版本 v1.0.1",
+    Text = "版本 v1.0.2",
     TextSize = 12,
     TextColor3 = Theme.accent,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -953,7 +928,7 @@ makeSection(pageAuthor, "作者信息")
 makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
 makeInfoRow(pageAuthor, "身份", "SA HUB 开发者")
 makeInfoRow(pageAuthor, "脚本", "SA HUB")
-makeInfoRow(pageAuthor, "版本", "v1.0.1", Theme.accent)
+makeInfoRow(pageAuthor, "版本", "v1.0.2", Theme.accent)
 makeInfoRow(pageAuthor, "发布日期", "2024-XX-XX")
 makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 makeInfoRow(pageAuthor, "GitHub", "[待填写]", Theme.accent)
@@ -1027,82 +1002,164 @@ do
 end
 
 --============================================================
--- 11. 启动动画（修复透明反推 bug）
+-- 11. 启动动画（容错版，不阻塞主流程）
 --============================================================
 do
-    local targetSize = UDim2.new(0, Theme.W, 0, Theme.H)
-    local targetPos  = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
-    local startSize  = UDim2.new(0, Theme.W * 0.85, 0, Theme.H * 0.85)
-    local startPos   = UDim2.new(0.5, -Theme.W * 0.425, 0.5, -Theme.H * 0.425 + 18)
-
-    -- 存原始透明度，不靠 +0.6 / -0.6 反推
-    local origBg   = {}
-    local origText = {}
-
-    win.Size = startSize
-    win.Position = startPos
-
+    -- 1. 收集所有控件的终态
+    local finalBg   = {}
+    local finalText = {}
     for _, d in ipairs(win:GetDescendants()) do
         if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
-            origBg[d] = d.BackgroundTransparency
-            d.BackgroundTransparency = math.min(1, d.BackgroundTransparency + 0.6)
+            finalBg[d] = d.BackgroundTransparency
         end
         if d:IsA("TextLabel") then
-            origText[d] = d.TextTransparency
-            d.TextTransparency = 1
+            finalText[d] = d.TextTransparency
         end
     end
+    finalBg[win] = 0.18
 
-    task.wait(0.05)
-
-    tween(win, 0.55, {
-        Size = targetSize,
-        Position = targetPos,
-        BackgroundTransparency = 0.18,
-    }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
-    task.delay(0.15, function()
-        for d, t in pairs(origBg) do
-            if d.Parent then
-                tween(d, 0.45, { BackgroundTransparency = t })
+    -- 2. 记录所有活动 tween，方便强制取消
+    local activeTweens = {}
+    local function trackTween(t)
+        table.insert(activeTweens, t)
+        t.Completed:Connect(function()
+            for i, v in ipairs(activeTweens) do
+                if v == t then table.remove(activeTweens, i) break end
             end
-        end
-        for d, t in pairs(origText) do
-            if d.Parent then
-                tween(d, 0.45, { TextTransparency = t })
-            end
-        end
-    end)
+        end)
+        return t
+    end
 
+    local function cancelAllTweens()
+        for _, t in ipairs(activeTweens) do
+            pcall(function() t:Cancel() end)
+        end
+        activeTweens = {}
+    end
+
+    -- 3. snap 到终态：无条件、幂等
+    local snapped = false
+    local function snapToFinal()
+        if snapped then return end
+        snapped = true
+        pcall(function()
+            cancelAllTweens()
+            win.Size = FINAL_SIZE
+            win.Position = FINAL_POS
+            win.BackgroundTransparency = 0.18
+            for d, t in pairs(finalBg) do
+                if d and d.Parent then
+                    pcall(function() d.BackgroundTransparency = t end)
+                end
+            end
+            for d, t in pairs(finalText) do
+                if d and d.Parent then
+                    pcall(function() d.TextTransparency = t end)
+                end
+            end
+        end)
+    end
+
+    -- 4. 立即 snap：主流程到这里 UI 就已经是完整终态
+    snapToFinal()
+
+    -- 5. 动画：单独协程，出错不冒泡
+    if Config.showSplash then
+        snapped = false   -- 允许动画重演一次
+
+        -- watchdog：到点不管动画跑到哪，强制 snap
+        task.delay(Config.splashTimeout, function()
+            if not snapped then
+                warn("[SA HUB] splash timeout, snapping to final state")
+            end
+            snapToFinal()
+        end)
+
+        task.spawn(function()
+            local ok, err = pcall(function()
+                -- 设到起始态
+                snapped = false
+                local START_SIZE = UDim2.new(0, Theme.W * 0.85, 0, Theme.H * 0.85)
+                local START_POS  = UDim2.new(0.5, -Theme.W * 0.425, 0.5, -Theme.H * 0.425 + 18)
+
+                win.Size = START_SIZE
+                win.Position = START_POS
+                for d in pairs(finalBg) do
+                    if d and d.Parent then
+                        pcall(function()
+                            d.BackgroundTransparency = math.min(1, (finalBg[d] or 0) + 0.6)
+                        end)
+                    end
+                end
+                for d in pairs(finalText) do
+                    if d and d.Parent then
+                        pcall(function() d.TextTransparency = 1 end)
+                    end
+                end
+
+                task.wait(0.05)
+
+                -- 窗口本体 tween
+                local tw = trackTween(tween(win, 0.55, {
+                    Size = FINAL_SIZE,
+                    Position = FINAL_POS,
+                    BackgroundTransparency = 0.18,
+                }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+
+                -- 内容延迟淡入
+                task.delay(0.15, function()
+                    if snapped then return end
+                    pcall(function()
+                        for d, t in pairs(finalBg) do
+                            if d and d.Parent then
+                                trackTween(tween(d, 0.45, { BackgroundTransparency = t }))
+                            end
+                        end
+                        for d, t in pairs(finalText) do
+                            if d and d.Parent then
+                                trackTween(tween(d, 0.45, { TextTransparency = t }))
+                            end
+                        end
+                    end)
+                end)
+
+                tw.Completed:Wait()
+            end)
+
+            if not ok then
+                warn("[SA HUB] splash animation failed: " .. tostring(err))
+            end
+            -- 无论成败，最后一定 snap
+            snapToFinal()
+        end)
+    end
+
+    -- 6. logo 脉动：独立于动画，动画结束后接管
     task.spawn(function()
+        task.wait(Config.showSplash and 0.75 or 0)
         while win.Parent do
-            tween(logo, 0.9, { TextTransparency = 0.15 })
+            pcall(function()
+                tween(logo, 0.9, { TextTransparency = 0.15 })
+            end)
             task.wait(0.9)
-            tween(logo, 0.9, { TextTransparency = 0 })
+            pcall(function()
+                tween(logo, 0.9, { TextTransparency = 0 })
+            end)
             task.wait(0.9)
         end
     end)
 end
 
 --============================================================
--- 12. 角色重生 hook（Fly 修复）
+-- 12. 角色重生 hook
 --============================================================
 trackConn(LP.CharacterAdded:Connect(function(char)
     task.wait(0.8)
     applyWalkSpeed(char)
     applyJumpPower(char)
-    -- 重生后如果 Fly 开关是开的，重新挂载 BodyVelocity
     if Fly.enabled then
         local hrp = char:WaitForChild("HumanoidRootPart", 3)
-        if hrp then
-            local old = hrp:FindFirstChild("SAHUB_FLY")
-            if old then old:Destroy() end
-            Fly.bv = new("BodyVelocity", {
-                Name = "SAHUB_FLY",
-                MaxForce = Vector3.new(1e5, 1e5, 1e5),
-                Velocity = Vector3.new(),
-            }, hrp)
-        end
+        if hrp then mountFly() end
     end
     if State.esp then
         attachESP(char)
@@ -1115,7 +1172,7 @@ if LP.Character then
 end
 
 --============================================================
--- 13. 卸载器（含全局连接清理）
+-- 13. 卸载器
 --============================================================
 local function destroy()
     pcall(function()
@@ -1145,7 +1202,6 @@ if getgenv then
     getgenv().SA_HUB_DESTROY = destroy
 end
 
--- 快捷键：右 Ctrl 隐藏/显示
 trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.RightControl then
@@ -1153,4 +1209,4 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     end
 end))
 
-print("[SA HUB] 加载完成 · by 零屿 · v1.0.1")
+print("[SA HUB] 加载完成 · by 零屿 · v1.0.2")
