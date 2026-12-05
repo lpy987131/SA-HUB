@@ -1,4 +1,8 @@
-print("[SA HUB] 正在加载 v1.3.0 深色磨砂版...")
+--============================================================
+--  SA HUB  —  Voxel Wars 隐蔽防封版
+--  Author : 零屿
+--  Version: v1.0.0
+--============================================================
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -7,7 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local TeleportService = game:GetService("TeleportService")
 local LP = Players.LocalPlayer
 
-local AvatarImageId = "rbxassetid://83125797391597" -- L 头像
+local AvatarImageId = "rbxassetid://83125797391597"
 
 if getgenv then
     if type(getgenv().SA_HUB_DESTROY) == "function" then pcall(getgenv().SA_HUB_DESTROY) end
@@ -17,18 +21,15 @@ end
 local GlobalConns = {}
 local function trackConn(c) table.insert(GlobalConns, c) return c end
 
---============================================================
--- 核心主题：深色磨砂玻璃 (Dark Frosted Glass)
---============================================================
 local Theme = {
-    bg = Color3.fromRGB(20, 22, 30),        -- 极深蓝灰底
-    bgTrans = 0.45,                         -- 55% 透明，完美透出游戏画面
-    itemBg = Color3.fromRGB(255, 255, 255), -- 控件用白色
-    itemTrans = 0.88,                       -- 控件极透，像玻璃
-    text = Color3.fromRGB(255, 255, 255),   -- 纯白字体
-    subtext = Color3.fromRGB(170, 180, 200),-- 浅灰副字
-    accent = Color3.fromRGB(0, 150, 255),   -- 亮蓝强调色
-    accent2 = Color3.fromRGB(150, 80, 255), -- 紫色渐变
+    bg = Color3.fromRGB(20, 22, 30),
+    bgTrans = 0.45,
+    itemBg = Color3.fromRGB(255, 255, 255),
+    itemTrans = 0.88,
+    text = Color3.fromRGB(255, 255, 255),
+    subtext = Color3.fromRGB(170, 180, 200),
+    accent = Color3.fromRGB(0, 150, 255),
+    accent2 = Color3.fromRGB(150, 80, 255),
     danger = Color3.fromRGB(255, 69, 58),
     W = 692, H = 480, SIDEBAR_W = 184, RADIUS = 16,
     fontBold = Enum.Font.SourceSansBold,
@@ -45,42 +46,44 @@ end
 
 local function corner(parent, radius) return new("UICorner", { CornerRadius = UDim.new(0, radius or Theme.RADIUS) }, parent) end
 local function stroke(parent, color, transparency, thickness) 
-    return new("UIStroke", { 
-        Color = color or Color3.fromRGB(255, 255, 255), 
-        Transparency = transparency or 0.6, 
-        Thickness = thickness or 1, 
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border 
-    }, parent) 
+    return new("UIStroke", { Color = color or Color3.fromRGB(255, 255, 255), Transparency = transparency or 0.6, Thickness = thickness or 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent) 
 end
-
 local function tween(inst, time, props, style, dir)
     local t = TweenService:Create(inst, TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
     t:Play()
     return t
 end
-
--- 磨砂玻璃生成器
 local function frosted(parent, radius, transparency)
     local f = new("Frame", { BackgroundColor3 = Theme.bg, BackgroundTransparency = transparency or Theme.bgTrans, BorderSizePixel = 0 }, parent)
     corner(f, radius or Theme.RADIUS)
-    stroke(f, Color3.fromRGB(255, 255, 255), 0.5, 1.5) -- 细白高光边
-    
-    -- 顶部高光渐变，增加玻璃立体感
+    stroke(f, Color3.fromRGB(255, 255, 255), 0.5, 1.5)
     local sheen = new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 1, BorderSizePixel = 0 }, f)
     corner(sheen, (radius or Theme.RADIUS) - 1)
     new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0.00, 0.85), NumberSequenceKeypoint.new(1.00, 1.00) }) }, sheen)
     return f
 end
 
+-- 隐蔽化处理：将GUI塞入更难检测的层级
 local function getGuiParent()
-    if gethui then local ok, hui = pcall(gethui); if ok and hui then return hui end end
+    if gethui then
+        local ok, hui = pcall(gethui)
+        if ok and hui then return hui end
+    end
     local ok, cg = pcall(function() return game:GetService("CoreGui") end)
     if ok and cg then return cg end
     return LP:WaitForChild("PlayerGui")
 end
 
-local gui = new("ScreenGui", { Name = "SA_HUB", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true })
+-- 随机化名字，防止特征扫描
+local gui = new("ScreenGui", { Name = tostring(math.random(100000,999999)) .. "_Config", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true })
 gui.Parent = getGuiParent()
+
+-- 调用执行器 API 保护 GUI (防截图/防扫描)
+pcall(function()
+    if syn and syn.protect_gui then syn.protect_gui(gui) end
+    if protectgui then protectgui(gui) end
+    if fluxus and fluxus.protect_gui then fluxus.protect_gui(gui) end
+end)
 
 local uiScale = new("UIScale", { Scale = 1 }, gui)
 local function updateScale()
@@ -92,15 +95,13 @@ updateScale()
 if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)) end
 
 --============================================================
--- 主窗口
+-- 主窗口 UI
 --============================================================
 local win = frosted(gui, Theme.RADIUS)
-win.Name = "MainWindow"
 win.Size = UDim2.new(0, Theme.W, 0, Theme.H)
 win.Position = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
 win.ClipsDescendants = false
 
--- 右上角控制按钮
 local ctrlFrame = new("Frame", { Size = UDim2.new(0, 80, 0, 30), Position = UDim2.new(1, -95, 0, 15), BackgroundTransparency = 1, ZIndex = 10 }, win)
 local minBtn = new("TextButton", { Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0.85, Text = "－", Font = Theme.fontBold, TextSize = 18, TextColor3 = Theme.text, AutoButtonColor = false }, ctrlFrame)
 corner(minBtn, 15); stroke(minBtn, Color3.fromRGB(255, 255, 255), 0.5, 1)
@@ -108,18 +109,14 @@ corner(minBtn, 15); stroke(minBtn, Color3.fromRGB(255, 255, 255), 0.5, 1)
 local closeBtn = new("TextButton", { Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 42, 0, 0), BackgroundColor3 = Theme.danger, BackgroundTransparency = 0.2, Text = "×", Font = Theme.fontBold, TextSize = 22, TextColor3 = Color3.fromRGB(255, 255, 255), AutoButtonColor = false }, ctrlFrame)
 corner(closeBtn, 15); stroke(closeBtn, Color3.fromRGB(255, 255, 255), 0.4, 1)
 
--- 侧边栏
 local sidebar = new("Frame", { Size = UDim2.new(0, Theme.SIDEBAR_W, 1, -24), Position = UDim2.new(0, 12, 0, 12), BackgroundColor3 = Theme.bg, BackgroundTransparency = Theme.bgTrans + 0.05, BorderSizePixel = 0 }, win)
 corner(sidebar, 12); stroke(sidebar, Color3.fromRGB(255, 255, 255), 0.6, 1)
 
--- Logo
 local logoFrame = new("Frame", { Size = UDim2.new(0, 140, 0, 80), Position = UDim2.new(0.5, -70, 0, 5), BackgroundTransparency = 1 }, sidebar)
 local saText = new("TextLabel", { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 5), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA", TextSize = 42, TextColor3 = Color3.fromRGB(255, 255, 255) }, logoFrame)
 new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }), Rotation = 90 }, saText)
 new("TextLabel", { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 0, 45), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "HUB", TextSize = 22, TextColor3 = Theme.text }, logoFrame)
-
 new("TextLabel", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 0, 86), BackgroundTransparency = 1, Font = Theme.font, Text = "作者：零屿", TextSize = 12, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Center }, sidebar)
-new("TextLabel", { Size = UDim2.new(1, 0, 1, -20), Position = UDim2.new(0, 0, 0, 10), BackgroundTransparency = 1, Font = Theme.font, Text = "v1.3.0", TextSize = 10, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Bottom }, sidebar)
 
 local content = new("Frame", { Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24), Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12), BackgroundColor3 = Theme.bg, BackgroundTransparency = Theme.bgTrans + 0.05, BorderSizePixel = 0, ClipsDescendants = true }, win)
 corner(content, 12); stroke(content, Color3.fromRGB(255, 255, 255), 0.6, 1)
@@ -228,17 +225,20 @@ local function makeButton(parent, text, callback, danger)
 end
 
 --============================================================
--- 功能逻辑
+-- 隐蔽功能逻辑
 --============================================================
-local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false, esp = false }
+local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false, esp = false, aimbot = false, magic = false }
 local Fly = { enabled = false, bv = nil, speed = 50 }
 local flyKeys = { W = false, A = false, S = false, D = false, Up = false, Down = false }
-local noclipConn, infJumpConn
-local espConns = {}
+local noclipConn, infJumpConn, espConns = {}
+local AimbotFOV = 120
+local AimbotSmooth = 30
+local AimbotTargetPart = "Head"
 
 local function applyWalkSpeed(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = State.speed end end
 local function applyJumpPower(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = State.jump end end
 
+-- Fly
 trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     if gp or not Fly.enabled then return end
     local k = input.KeyCode
@@ -256,7 +256,7 @@ trackConn(RunService.RenderStepped:Connect(function()
     if flyKeys.W then move += cam.CFrame.LookVector end; if flyKeys.S then move -= cam.CFrame.LookVector end
     if flyKeys.A then move -= cam.CFrame.RightVector end; if flyKeys.D then move += cam.CFrame.RightVector end
     if flyKeys.Up then move += Vector3.new(0, 1, 0) end; if flyKeys.Down then move -= Vector3.new(0, 1, 0) end
-    if move.Magnitude > 0 then move = move.Unit * Fly.speed end
+    if move.Magnitude > 0 then move = move.Unit * math.min(Fly.speed, 100) end
     Fly.bv.Velocity = move
 end))
 local function mountFly()
@@ -270,6 +270,8 @@ local function setFly(state)
     if state then if not mountFly() then task.delay(1, function() if Fly.enabled then mountFly() end end) end
     else if Fly.bv then Fly.bv:Destroy(); Fly.bv = nil end; for k in pairs(flyKeys) do flyKeys[k] = false end end
 end
+
+-- Noclip & InfJump
 local function setNoclip(state)
     State.noclip = state
     if state then
@@ -287,19 +289,88 @@ local function setInfJump(state)
         infJumpConn = trackConn(UserInputService.JumpRequest:Connect(function() local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid"); if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end end))
     else if infJumpConn then infJumpConn:Disconnect(); infJumpConn = nil end end
 end
-local function attachESP(char) if not char or char:FindFirstChild("SAHUB_ESP") then return end; new("Highlight", { Name = "SAHUB_ESP", FillColor = Theme.danger, OutlineColor = Color3.fromRGB(255, 255, 255), FillTransparency = 0.6, OutlineTransparency = 0 }, char) end
-local function detachESP(char) if not char then return end; for _, c in ipairs(char:GetChildren()) do if c.Name == "SAHUB_ESP" then c:Destroy() end end end
+
+-- Voxel ESP
+local chamsFolder = new("Folder", { Name = "Render" }, workspace)
+local function attachESP(char)
+    if not char then return end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            new("Highlight", { Name = "Visual", Adornee = part, FillColor = Theme.accent, FillTransparency = 0.6, OutlineColor = Color3.fromRGB(255, 255, 255), OutlineTransparency = 0 }, chamsFolder)
+        end
+    end
+end
+local function detachESP(char)
+    if not char then return end
+    for _, hl in ipairs(chamsFolder:GetChildren()) do
+        if hl.Adornee and hl.Adornee:IsDescendantOf(char) then hl:Destroy() end
+    end
+end
 local function setESP(state)
     State.esp = state
     if state then
         for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then attachESP(p.Character); table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP))) end end
         table.insert(espConns, trackConn(Players.PlayerAdded:Connect(function(p) if p ~= LP then attachESP(p.Character); table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP))) end end)))
-    else for _, c in ipairs(espConns) do if c.Connected then c:Disconnect() end end; espConns = {}; for _, p in ipairs(Players:GetPlayers()) do detachESP(p.Character) end end
+    else
+        for _, c in ipairs(espConns) do if c.Connected then c:Disconnect() end end; espConns = {}
+        for _, hl in ipairs(chamsFolder:GetChildren()) do hl:Destroy() end
+    end
 end
 
+-- Voxel Aimbot
+local function getTarget()
+    local closest, shortest = nil, AimbotFOV
+    local cam = workspace.CurrentCamera
+    if not cam then return nil end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health > 0 then
+            local part = p.Character:FindFirstChild(AimbotTargetPart) or p.Character:FindFirstChild("HumanoidRootPart")
+            if part then
+                local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
+                if onScreen then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)).Magnitude
+                    if dist < shortest then shortest = dist; closest = part end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+trackConn(RunService.RenderStepped:Connect(function()
+    if State.aimbot then
+        local target = getTarget()
+        if target and workspace.CurrentCamera then
+            local currentCF = workspace.CurrentCamera.CFrame
+            local targetCF = CFrame.new(currentCF.Position, target.Position)
+            local alpha = math.clamp(AimbotSmooth / 100, 0.01, 1)
+            workspace.CurrentCamera.CFrame = currentCF:Lerp(targetCF, alpha)
+        end
+    end
+end))
+
+-- Magic Bullet
+trackConn(RunService.Heartbeat:Connect(function()
+    if State.magic then
+        local target = getTarget()
+        if target and (target.Position - (LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") and LP.Character.HumanoidRootPart.Position or Vector3.zero)).Magnitude < 150 then
+            for _, obj in ipairs(workspace:GetChildren()) do
+                if obj:IsA("BasePart") and (obj.Name:lower():find("bullet") or obj.Name:lower():find("projectile")) then
+                    if obj.Position:Distance(target.Position) < 150 then
+                        obj.CFrame = CFrame.new(obj.Position, target.Position)
+                        obj.Velocity = (target.Position - obj.Position).Unit * 250
+                    end
+                end
+            end
+        end
+    end
+end))
+
 --============================================================
--- 页面组装
+-- 页面组装 (作者 -> 功能 -> 方块大战)
 --============================================================
+
+-- 1. 作者信息
 local pageAuthor = createTab("author", "作者信息")
 local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageAuthor)
 corner(authorCard, 12); stroke(authorCard, Color3.fromRGB(255, 255, 255), 0.85, 1)
@@ -310,7 +381,7 @@ new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Fon
 
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 20, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.3.0", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.0.0", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 pageAuthor:SetAttribute("NextY", 130)
 
 local function makeInfoRow(parent, key, value, accent)
@@ -326,35 +397,48 @@ makeSection(pageAuthor, "详细列表")
 makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
 makeInfoRow(pageAuthor, "身份", "SA HUB 核心开发者")
 makeInfoRow(pageAuthor, "脚本", "SA HUB")
-makeInfoRow(pageAuthor, "版本", "v1.3.0", Theme.accent)
+makeInfoRow(pageAuthor, "版本", "v1.0.0", Theme.accent)
 makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 
-
-local pageMain = createTab("main", "功能")
+-- 2. 基础功能
+local pageMain = createTab("main", "基础功能")
 makeSection(pageMain, "移动增强")
-makeSlider(pageMain, "行走速度", 16, 300, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
-makeSlider(pageMain, "跳跃高度", 50, 500, State.jump, function(v) State.jump = v; applyJumpPower(LP.Character) end)
+makeSlider(pageMain, "行走速度", 16, 200, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
+makeSlider(pageMain, "跳跃高度", 50, 300, State.jump, function(v) State.jump = v; applyJumpPower(LP.Character) end)
 makeToggle(pageMain, "飞行模式 (WASD控制)", false, setFly)
-makeSlider(pageMain, "飞行速度", 10, 300, Fly.speed, function(v) Fly.speed = v end)
+makeSlider(pageMain, "飞行速度 (防封上限100)", 10, 100, Fly.speed, function(v) Fly.speed = v end)
 makeToggle(pageMain, "穿墙模式", false, setNoclip)
 makeToggle(pageMain, "无限跳跃", false, setInfJump)
-makeSection(pageMain, "视觉增强")
-makeToggle(pageMain, "玩家透视高亮", false, setESP)
-makeSection(pageMain, "实用工具")
+makeSection(pageMain, "服务器操作")
 makeButton(pageMain, "重新加入游戏", function() pcall(function() TeleportService:Teleport(game.PlaceId, LP) end) end)
-makeButton(pageMain, "切换服务器", function()
+makeButton(pageMain, "切换服务器 (防自动执行)", function()
     pcall(function()
         local res = game:GetService("HttpService"):JSONDecode(game:HttpGet(("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)))
         local list = {}
         for _, s in ipairs(res.data or {}) do if s.id ~= game.JobId and s.playing < s.maxPlayers then table.insert(list, s.id) end end
-        if #list > 0 then TeleportService:TeleportToPlaceInstance(game.PlaceId, list[math.random(1, #list)], LP) end
+        if #list > 0 then
+            if getgenv then getgenv().SA_HUB_AUTO_EXEC = false end
+            if queue_on_teleport then queue_on_teleport("") end
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, list[math.random(1, #list)], LP)
+        end
     end)
-end)
+end, true)
 
-switchTab("main")
+-- 3. 方块大战
+local pageVoxel = createTab("voxel", "方块大战")
+makeSection(pageVoxel, "自瞄与追踪 (防封优化)")
+makeToggle(pageVoxel, "平滑自瞄 (非硬锁)", false, function(v) State.aimbot = v end)
+makeSlider(pageVoxel, "平滑度 (越小越快)", 1, 100, AimbotSmooth, function(v) AimbotSmooth = v end)
+makeSlider(pageVoxel, "自瞄范围 (FOV)", 50, 500, AimbotFOV, function(v) AimbotFOV = v end)
+makeToggle(pageVoxel, "魔法子弹追踪", false, function(v) State.magic = v end)
+
+makeSection(pageVoxel, "视觉")
+makeToggle(pageVoxel, "方块高亮透视", false, setESP)
+
+switchTab("author")
 
 --============================================================
--- 拖拽与灵动岛
+-- 拖拽与弹窗
 --============================================================
 local function makeDraggable(frame, dragArea)
     local dragging, dragStart, startPos
@@ -377,7 +461,6 @@ end
 local dragArea = new("TextButton", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 5 }, win)
 makeDraggable(win, dragArea)
 
--- 确认弹窗
 local confirmGui = frosted(gui, 16, 0.05)
 confirmGui.Size = UDim2.new(0, 280, 0, 140)
 confirmGui.Position = UDim2.new(0.5, -140, 0.5, -70)
@@ -394,25 +477,19 @@ corner(noBtn, 10); stroke(noBtn, Color3.fromRGB(255, 255, 255), 0.4, 1)
 trackConn(closeBtn.MouseButton1Click:Connect(function() confirmGui.Visible = true end))
 trackConn(noBtn.MouseButton1Click:Connect(function() confirmGui.Visible = false end))
 
--- 灵动岛
 local island = new("Frame", { Size = UDim2.new(0, 100, 0, 32), Position = UDim2.new(0.5, -50, 0, 10), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, ZIndex = 50 }, gui)
 corner(island, 16); stroke(island, Theme.accent, 0.2, 1.5)
-local islandText = new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA HUB", TextSize = 14, TextColor3 = Theme.text, ZIndex = 51 }, island)
+new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA HUB", TextSize = 14, TextColor3 = Theme.text, ZIndex = 51 }, island)
 local islandDrag = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 52 }, island)
 
 local isDraggingIsland = false
-local startIslandPos, startIslandMouse
-local movedDist = 0
+local startIslandPos, startIslandMouse, movedDist = nil, nil, 0
 
 trackConn(islandDrag.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        isDraggingIsland = true
-        startIslandPos = island.Position
-        startIslandMouse = input.Position
-        movedDist = 0
+        isDraggingIsland = true; startIslandPos = island.Position; startIslandMouse = input.Position; movedDist = 0
     end
 end))
-
 trackConn(UserInputService.InputChanged:Connect(function(input)
     if isDraggingIsland and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
         local delta = input.Position - startIslandMouse
@@ -420,24 +497,16 @@ trackConn(UserInputService.InputChanged:Connect(function(input)
         island.Position = UDim2.new(startIslandPos.X.Scale, startIslandPos.X.Offset + delta.X, startIslandPos.Y.Scale, startIslandPos.Y.Offset + delta.Y)
     end
 end))
-
 trackConn(UserInputService.InputEnded:Connect(function(input)
     if isDraggingIsland and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
         isDraggingIsland = false
-        if movedDist < 10 then
-            island.Visible = false
-            win.Visible = true
-        end
+        if movedDist < 10 then island.Visible = false; win.Visible = true end
     end
 end))
-
-trackConn(minBtn.MouseButton1Click:Connect(function()
-    win.Visible = false
-    island.Visible = true
-end))
+trackConn(minBtn.MouseButton1Click:Connect(function() win.Visible = false; island.Visible = true end))
 
 --============================================================
--- 角色重生与清理
+-- 重生与清理
 --============================================================
 trackConn(LP.CharacterAdded:Connect(function(char)
     task.wait(0.8)
@@ -452,14 +521,11 @@ local function destroy()
     if noclipConn then noclipConn:Disconnect() end
     if infJumpConn then infJumpConn:Disconnect() end
     if Fly.bv then Fly.bv:Destroy() end
-    for _, p in ipairs(Players:GetPlayers()) do detachESP(p.Character) end
+    if chamsFolder then chamsFolder:Destroy() end
     gui:Destroy()
     if getgenv then getgenv().SA_HUB_LOADED = nil end
-    print("[SA HUB] 已卸载")
 end
 if getgenv then getgenv().SA_HUB_DESTROY = destroy end
 
 trackConn(yesBtn.MouseButton1Click:Connect(destroy))
 trackConn(UserInputService.InputBegan:Connect(function(input, gp) if not gp and input.KeyCode == Enum.KeyCode.RightControl then win.Visible = not win.Visible; if win.Visible then island.Visible = false end end end))
-
-print("[SA HUB] v1.3.0 加载完成！")
