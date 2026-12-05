@@ -1,7 +1,7 @@
 --============================================================
 --  SA HUB  —  Roblox 通用工具集
 --  Author : 零屿
---  Version: 1.0.0
+--  Version: 1.0.1  (修复版)
 --  单文件脚本。上传 GitHub → 取 raw 链接 → loadstring 即可。
 --============================================================
 
@@ -25,11 +25,17 @@ if getgenv then
     getgenv().SA_HUB_LOADED = true
 end
 
+-- 全局连接收集器：UI 销毁时统一断开
+local GlobalConns = {}
+local function trackConn(c)
+    table.insert(GlobalConns, c)
+    return c
+end
+
 --============================================================
 -- 1. 主题
 --============================================================
 local Theme = {
-    -- 颜色
     bg        = Color3.fromRGB(14, 15, 22),
     bg2       = Color3.fromRGB(24, 26, 38),
     bg3       = Color3.fromRGB(32, 35, 50),
@@ -41,14 +47,12 @@ local Theme = {
     danger    = Color3.fromRGB(255, 90, 110),
     success   = Color3.fromRGB(88, 220, 160),
 
-    -- 尺寸（改这里即可调宽）
-    W         = 692,   -- 最小宽度 692，锁死
+    W         = 692,
     H         = 480,
     SIDEBAR_W = 184,
     PAD       = 14,
     RADIUS    = 14,
 
-    -- 字体
     fontBold  = Enum.Font.SourceSansBold,
     fontSemi  = Enum.Font.SourceSansSemibold,
     font      = Enum.Font.SourceSans,
@@ -89,7 +93,7 @@ local function tween(inst, time, props, style, dir)
     return t
 end
 
--- 液态玻璃容器：深底 + 顶部反光 + 描边 + 顶部高光条
+-- 液态玻璃容器
 local function glass(parent, radius)
     local f = new("Frame", {
         BackgroundColor3 = Theme.bg,
@@ -99,7 +103,6 @@ local function glass(parent, radius)
     corner(f, radius or Theme.RADIUS)
     stroke(f, Theme.glass, 0.86, 1)
 
-    -- 顶部反光：占高度 45%，白色从上往下渐隐
     local sheen = new("Frame", {
         Size = UDim2.new(1, 0, 0.45, 0),
         BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -107,7 +110,7 @@ local function glass(parent, radius)
         BorderSizePixel = 0,
     }, f)
     corner(sheen, (radius or Theme.RADIUS) - 1)
-    local sheenGrad = new("UIGradient", {
+    new("UIGradient", {
         Rotation = 90,
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0.00, 0.88),
@@ -115,7 +118,6 @@ local function glass(parent, radius)
         }),
     }, sheen)
 
-    -- 顶部 1px 液态高光
     local line = new("Frame", {
         Size = UDim2.new(1, -24, 0, 1),
         Position = UDim2.new(0, 12, 0, 0),
@@ -155,13 +157,13 @@ local gui = new("ScreenGui", {
 })
 gui.Parent = getGuiParent()
 
--- 屏幕缩放保护：屏幕小于 760 时整体缩，但基准 692 不变
+-- 屏幕缩放保护
 do
     local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
     local sc = 1
     if vp.X < 760 then sc = vp.X / 760 end
     if vp.Y < 540 then sc = math.min(sc, vp.Y / 540) end
-    local uiScale = new("UIScale", { Scale = sc }, gui)
+    new("UIScale", { Scale = sc }, gui)
 end
 
 --============================================================
@@ -179,7 +181,6 @@ winInner.Name = "Inner"
 winInner.Size = UDim2.new(1, 0, 1, 0)
 winInner.BackgroundTransparency = 1
 
--- 把内层的装饰拆掉（外层已经画了）
 for _, c in ipairs(win:GetChildren()) do
     if c:IsA("Frame") or c:IsA("UIGradient") or c:IsA("UIStroke") then
         if c.Name ~= "Inner" then c.Visible = false end
@@ -216,7 +217,6 @@ new("UIGradient", {
     }),
 }, logo)
 
--- Logo 下方的副标题
 new("TextLabel", {
     Size = UDim2.new(1, 0, 0, 16),
     Position = UDim2.new(0, 0, 0, 56),
@@ -268,6 +268,10 @@ local function switchTab(name)
 end
 
 local function createTab(name, display)
+    -- 先数已有 tab，再赋值 LayoutOrder，避免把自己算进去
+    local count = 0
+    for _ in pairs(tabs) do count = count + 1 end
+
     local btn = new("TextButton", {
         Size = UDim2.new(1, 0, 0, 38),
         BackgroundColor3 = Theme.bg3,
@@ -280,13 +284,13 @@ local function createTab(name, display)
         TextXAlignment = Enum.TextXAlignment.Left,
         AutoButtonColor = false,
         TextTruncate = Enum.TextTruncate.AtEnd,
+        LayoutOrder = count + 1,
     }, tabBar)
     corner(btn, 8)
     new("UIPadding", {
         PaddingLeft = UDim.new(0, 12),
     }, btn)
 
-    -- 左侧激活指示条
     local ind = new("Frame", {
         Size = UDim2.new(0, 3, 0.55, 0),
         Position = UDim2.new(0, -4, 0.225, 0),
@@ -314,13 +318,7 @@ local function createTab(name, display)
     }, page)
 
     tabs[name] = { button = btn, page = page, indicator = ind }
-    btn.MouseButton1Click:Connect(function() switchTab(name) end)
-
-    -- 按钮位置
-    local count = 0
-    for _ in pairs(tabs) do count = count + 1 end
-    btn.LayoutOrder = count
-    btn.Position = UDim2.new(0, 0, 0, (count - 1) * 44)
+    trackConn(btn.MouseButton1Click:Connect(function() switchTab(name) end))
 
     return page
 end
@@ -329,7 +327,6 @@ end
 -- 6. 控件工厂
 --============================================================
 
--- 分组标题
 local function makeSection(parent, title)
     local row = new("Frame", {
         Size = UDim2.new(1, 0, 0, 26),
@@ -347,7 +344,6 @@ local function makeSection(parent, title)
     return row
 end
 
--- 开关
 local function makeToggle(parent, text, default, callback)
     local row = new("Frame", {
         Size = UDim2.new(1, 0, 0, 42),
@@ -407,16 +403,15 @@ local function makeToggle(parent, text, default, callback)
         Text = "",
         AutoButtonColor = false,
     }, row)
-    click.MouseButton1Click:Connect(function()
+    trackConn(click.MouseButton1Click:Connect(function()
         state = not state
         apply(false)
-    end)
+    end))
 
     apply(true)
     return row
 end
 
--- 滑块
 local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
     local row = new("Frame", {
         Size = UDim2.new(1, 0, 0, 52),
@@ -504,7 +499,7 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         AutoButtonColor = false,
     }, row)
 
-    hit.InputBegan:Connect(function(input)
+    trackConn(hit.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
@@ -512,29 +507,28 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
             local rel = (m.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1)
             setRatio(rel, true)
         end
-    end)
+    end))
 
-    UserInputService.InputChanged:Connect(function(input)
+    trackConn(UserInputService.InputChanged:Connect(function(input)
         if not dragging then return end
         if input.UserInputType ~= Enum.UserInputType.MouseMovement
         and input.UserInputType ~= Enum.UserInputType.Touch then return end
         local m = UserInputService:GetMouseLocation()
         local rel = (m.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1)
         setRatio(rel, true)
-    end)
+    end))
 
-    UserInputService.InputEnded:Connect(function(input)
+    trackConn(UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
             dragging = false
         end
-    end)
+    end))
 
     setRatio(ratio0, false)
     return row
 end
 
--- 按钮
 local function makeButton(parent, text, callback, danger)
     local row = new("TextButton", {
         Size = UDim2.new(1, 0, 0, 40),
@@ -550,16 +544,16 @@ local function makeButton(parent, text, callback, danger)
     corner(row, 10)
     stroke(row, danger and Theme.danger or Theme.glass, 0.8, 1)
 
-    row.MouseEnter:Connect(function()
+    trackConn(row.MouseEnter:Connect(function()
         tween(row, 0.12, { BackgroundTransparency = 0.35 })
-    end)
-    row.MouseLeave:Connect(function()
+    end))
+    trackConn(row.MouseLeave:Connect(function()
         tween(row, 0.12, { BackgroundTransparency = 0.55 })
-    end)
-    row.MouseButton1Click:Connect(function()
+    end))
+    trackConn(row.MouseButton1Click:Connect(function()
         local ok, err = pcall(callback)
         if not ok then warn("[SA HUB] button error: " .. tostring(err)) end
-    end)
+    end))
 
     return row
 end
@@ -579,8 +573,6 @@ local State = {
 --============================================================
 -- 8. 功能实现
 --============================================================
-
--- 8.1 Speed / JumpPower 应用
 local function applyWalkSpeed(char)
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if hum then hum.WalkSpeed = State.speed end
@@ -603,7 +595,7 @@ local Fly = {
 
 local flyKeys = { W = false, A = false, S = false, D = false, Up = false, Down = false }
 
-UserInputService.InputBegan:Connect(function(input, gp)
+trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if not Fly.enabled then return end
     local k = input.KeyCode
@@ -614,9 +606,9 @@ UserInputService.InputBegan:Connect(function(input, gp)
     elseif k == Enum.KeyCode.Space then flyKeys.Up = true
     elseif k == Enum.KeyCode.LeftShift then flyKeys.Down = true
     end
-end)
+end))
 
-UserInputService.InputEnded:Connect(function(input, gp)
+trackConn(UserInputService.InputEnded:Connect(function(input, gp)
     local k = input.KeyCode
     if k == Enum.KeyCode.W then flyKeys.W = false
     elseif k == Enum.KeyCode.A then flyKeys.A = false
@@ -625,9 +617,9 @@ UserInputService.InputEnded:Connect(function(input, gp)
     elseif k == Enum.KeyCode.Space then flyKeys.Up = false
     elseif k == Enum.KeyCode.LeftShift then flyKeys.Down = false
     end
-end)
+end))
 
-RunService.RenderStepped:Connect(function()
+trackConn(RunService.RenderStepped:Connect(function()
     if not Fly.enabled then return end
     local char = LP.Character
     local hrp  = char and char:FindFirstChild("HumanoidRootPart")
@@ -645,7 +637,7 @@ RunService.RenderStepped:Connect(function()
         move = move.Unit * Fly.speed
     end
     Fly.bv.Velocity = move
-end)
+end))
 
 local function setFly(state)
     Fly.enabled = state
@@ -653,19 +645,33 @@ local function setFly(state)
         local char = LP.Character
         local hrp  = char and char:FindFirstChild("HumanoidRootPart")
         if not hrp then
-            Fly.enabled = false
-            return false
+            -- 重生瞬间 Character 还没挂上，延迟重试一次
+            task.delay(1, function()
+                local c2 = LP.Character
+                local h2 = c2 and c2:FindFirstChild("HumanoidRootPart")
+                if h2 and Fly.enabled then
+                    local old = h2:FindFirstChild("SAHUB_FLY")
+                    if old then old:Destroy() end
+                    Fly.bv = new("BodyVelocity", {
+                        Name = "SAHUB_FLY",
+                        MaxForce = Vector3.new(1e5, 1e5, 1e5),
+                        Velocity = Vector3.new(),
+                    }, h2)
+                end
+            end)
+            return true
         end
         local old = hrp:FindFirstChild("SAHUB_FLY")
         if old then old:Destroy() end
-        local bv = new("BodyVelocity", {
+        Fly.bv = new("BodyVelocity", {
             Name = "SAHUB_FLY",
             MaxForce = Vector3.new(1e5, 1e5, 1e5),
             Velocity = Vector3.new(),
         }, hrp)
-        Fly.bv = bv
     else
         if Fly.bv then Fly.bv:Destroy() Fly.bv = nil end
+        -- 清空按键状态，避免重生后残留
+        for k in pairs(flyKeys) do flyKeys[k] = false end
     end
     return true
 end
@@ -677,7 +683,7 @@ local function setNoclip(state)
     State.noclip = state
     if state then
         if noclipConn then return true end
-        noclipConn = RunService.Stepped:Connect(function()
+        noclipConn = trackConn(RunService.Stepped:Connect(function()
             local char = LP.Character
             if not char then return end
             for _, part in ipairs(char:GetDescendants()) do
@@ -685,7 +691,7 @@ local function setNoclip(state)
                     part.CanCollide = false
                 end
             end
-        end)
+        end))
     else
         if noclipConn then noclipConn:Disconnect() noclipConn = nil end
     end
@@ -699,26 +705,26 @@ local function setInfJump(state)
     State.infJump = state
     if state then
         if infJumpConn then return true end
-        infJumpConn = UserInputService.JumpRequest:Connect(function()
+        infJumpConn = trackConn(UserInputService.JumpRequest:Connect(function()
             local char = LP.Character
             local hum  = char and char:FindFirstChildOfClass("Humanoid")
             if hum then
                 hum:ChangeState(Enum.HumanoidStateType.Jumping)
             end
-        end)
+        end))
     else
         if infJumpConn then infJumpConn:Disconnect() infJumpConn = nil end
     end
     return true
 end
 
--- 8.5 ESP（Highlight）
+-- 8.5 ESP
 local espConns = {}
 
 local function attachESP(char)
     if not char then return end
     if char:FindFirstChild("SAHUB_ESP") then return end
-    local hl = new("Highlight", {
+    new("Highlight", {
         Name = "SAHUB_ESP",
         FillColor = Theme.danger,
         OutlineColor = Color3.fromRGB(255, 255, 255),
@@ -740,18 +746,15 @@ local function setESP(state)
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LP then
                 attachESP(p.Character)
-                local c = p.CharacterAdded:Connect(attachESP)
-                table.insert(espConns, c)
+                table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP)))
             end
         end
-        local joinConn = Players.PlayerAdded:Connect(function(p)
+        table.insert(espConns, trackConn(Players.PlayerAdded:Connect(function(p)
             if p ~= LP then
                 attachESP(p.Character)
-                local c = p.CharacterAdded:Connect(attachESP)
-                table.insert(espConns, c)
+                table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP)))
             end
-        end)
-        table.insert(espConns, joinConn)
+        end)))
     else
         for _, c in ipairs(espConns) do
             if typeof(c) == "RBXScriptConnection" and c.Connected then c:Disconnect() end
@@ -771,7 +774,7 @@ local function doRejoin()
     end)
 end
 
--- 8.7 Server Hop（快速版）
+-- 8.7 Server Hop
 local function doServerHop()
     local ok = pcall(function()
         local http = game:GetService("HttpService")
@@ -787,8 +790,7 @@ local function doServerHop()
             warn("[SA HUB] 没有可用的目标服务器")
             return
         end
-        local target = candidates[math.random(1, #candidates)]
-        TeleportService:TeleportToPlaceInstance(game.PlaceId, target, LP)
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, candidates[math.random(1, #candidates)], LP)
     end)
     if not ok then
         warn("[SA HUB] Server Hop 失败，可能需要 HttpGet 权限")
@@ -798,11 +800,8 @@ end
 --============================================================
 -- 9. 页面构建
 --============================================================
-
--- 9.1 功能页
 local pageMain = createTab("main", "功能")
 
--- 移动
 makeSection(pageMain, "移动")
 makeSlider(pageMain, "WalkSpeed", 16, 300, State.speed, function(v)
     State.speed = v
@@ -832,13 +831,11 @@ makeToggle(pageMain, "Infinite Jump（无限跳）", false, function(v)
     setInfJump(v)
 end)
 
--- 视觉
 makeSection(pageMain, "视觉")
 makeToggle(pageMain, "ESP（玩家高亮）", false, function(v)
     setESP(v)
 end)
 
--- 工具
 makeSection(pageMain, "工具")
 makeButton(pageMain, "Rejoin（重新进入）", function()
     doRejoin()
@@ -847,7 +844,7 @@ makeButton(pageMain, "Server Hop（换服务器）", function()
     doServerHop()
 end)
 
--- 9.2 作者页
+-- 作者页
 local pageAuthor = createTab("author", "作者信息")
 
 local authorCard = new("Frame", {
@@ -859,7 +856,6 @@ local authorCard = new("Frame", {
 corner(authorCard, 12)
 stroke(authorCard, Theme.glass, 0.88, 1)
 
--- 头像占位圆
 local avatar = new("Frame", {
     Size = UDim2.new(0, 72, 0, 72),
     Position = UDim2.new(0, 16, 0.5, -36),
@@ -875,7 +871,6 @@ new("UIGradient", {
     }),
 }, avatar)
 
--- 头像里放个首字
 new("TextLabel", {
     Size = UDim2.new(1, 0, 1, 0),
     BackgroundTransparency = 1,
@@ -885,7 +880,6 @@ new("TextLabel", {
     TextColor3 = Theme.text,
 }, avatar)
 
--- 名字
 new("TextLabel", {
     Size = UDim2.new(1, -110, 0, 26),
     Position = UDim2.new(0, 104, 0, 28),
@@ -897,7 +891,6 @@ new("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left,
 }, authorCard)
 
--- 描述
 new("TextLabel", {
     Size = UDim2.new(1, -110, 0, 20),
     Position = UDim2.new(0, 104, 0, 56),
@@ -909,19 +902,17 @@ new("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left,
 }, authorCard)
 
--- 版本
 new("TextLabel", {
     Size = UDim2.new(1, -110, 0, 18),
     Position = UDim2.new(0, 104, 0, 78),
     BackgroundTransparency = 1,
     Font = Theme.fontSemi,
-    Text = "版本 v1.0.0",
+    Text = "版本 v1.0.1",
     TextSize = 12,
     TextColor3 = Theme.accent,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, authorCard)
 
--- 作者信息独立列表
 local function makeInfoRow(parent, key, value, accent)
     local row = new("Frame", {
         Size = UDim2.new(1, 0, 0, 38),
@@ -962,7 +953,7 @@ makeSection(pageAuthor, "作者信息")
 makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
 makeInfoRow(pageAuthor, "身份", "SA HUB 开发者")
 makeInfoRow(pageAuthor, "脚本", "SA HUB")
-makeInfoRow(pageAuthor, "版本", "v1.0.0", Theme.accent)
+makeInfoRow(pageAuthor, "版本", "v1.0.1", Theme.accent)
 makeInfoRow(pageAuthor, "发布日期", "2024-XX-XX")
 makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 makeInfoRow(pageAuthor, "GitHub", "[待填写]", Theme.accent)
@@ -989,7 +980,6 @@ new("TextLabel", {
     TextWrapped = true,
 }, note)
 
--- 默认打开功能页
 switchTab("main")
 
 --============================================================
@@ -999,7 +989,6 @@ do
     local dragging = false
     local dragStart, startPos
 
-    -- 用顶层一个透明按钮捕获拖动
     local dragArea = new("TextButton", {
         Size = UDim2.new(1, 0, 0, 44),
         Position = UDim2.new(0, 0, 0, 0),
@@ -1009,16 +998,16 @@ do
         ZIndex = 5,
     }, win)
 
-    dragArea.InputBegan:Connect(function(input)
+    trackConn(dragArea.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             dragStart = input.Position
             startPos = win.Position
         end
-    end)
+    end))
 
-    UserInputService.InputChanged:Connect(function(input)
+    trackConn(UserInputService.InputChanged:Connect(function(input)
         if not dragging then return end
         if input.UserInputType ~= Enum.UserInputType.MouseMovement
         and input.UserInputType ~= Enum.UserInputType.Touch then return end
@@ -1027,65 +1016,64 @@ do
             startPos.X.Scale, startPos.X.Offset + delta.X,
             startPos.Y.Scale, startPos.Y.Offset + delta.Y
         )
-    end)
+    end))
 
-    UserInputService.InputEnded:Connect(function(input)
+    trackConn(UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
             dragging = false
         end
-    end)
+    end))
 end
 
 --============================================================
--- 11. 启动动画
+-- 11. 启动动画（修复透明反推 bug）
 --============================================================
 do
-    -- 初始状态：小一圈、透明、略偏下
     local targetSize = UDim2.new(0, Theme.W, 0, Theme.H)
     local targetPos  = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
     local startSize  = UDim2.new(0, Theme.W * 0.85, 0, Theme.H * 0.85)
     local startPos   = UDim2.new(0.5, -Theme.W * 0.425, 0.5, -Theme.H * 0.425 + 18)
 
+    -- 存原始透明度，不靠 +0.6 / -0.6 反推
+    local origBg   = {}
+    local origText = {}
+
     win.Size = startSize
     win.Position = startPos
-    win.BackgroundTransparency = 1
-    winInner.BackgroundTransparency = 1
+
     for _, d in ipairs(win:GetDescendants()) do
         if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
-            d.BackgroundTransparency = math.min(1, (d.BackgroundTransparency or 0) + 0.6)
-            if d:IsA("TextLabel") then
-                d.TextTransparency = 1
-            end
+            origBg[d] = d.BackgroundTransparency
+            d.BackgroundTransparency = math.min(1, d.BackgroundTransparency + 0.6)
+        end
+        if d:IsA("TextLabel") then
+            origText[d] = d.TextTransparency
+            d.TextTransparency = 1
         end
     end
 
     task.wait(0.05)
 
-    -- 尺寸 & 位置
     tween(win, 0.55, {
         Size = targetSize,
         Position = targetPos,
         BackgroundTransparency = 0.18,
     }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
-    -- 内容淡入
     task.delay(0.15, function()
-        for _, d in ipairs(win:GetDescendants()) do
-            if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
-                local baseBg = 0
-                if d:IsA("TextButton") then baseBg = 0 end
-                local targetBg = (d == win) and 0.18 or (d.BackgroundTransparency - 0.6)
-                if d:IsA("TextButton") then targetBg = d.BackgroundTransparency end
-                tween(d, 0.45, { BackgroundTransparency = math.clamp(targetBg, 0, 1) })
+        for d, t in pairs(origBg) do
+            if d.Parent then
+                tween(d, 0.45, { BackgroundTransparency = t })
             end
-            if d:IsA("TextLabel") then
-                tween(d, 0.45, { TextTransparency = 0 })
+        end
+        for d, t in pairs(origText) do
+            if d.Parent then
+                tween(d, 0.45, { TextTransparency = t })
             end
         end
     end)
 
-    -- 顶部 logo 轻微发光脉动
     task.spawn(function()
         while win.Parent do
             tween(logo, 0.9, { TextTransparency = 0.15 })
@@ -1097,33 +1085,46 @@ do
 end
 
 --============================================================
--- 12. 角色重生 hook
+-- 12. 角色重生 hook（Fly 修复）
 --============================================================
-LP.CharacterAdded:Connect(function(char)
+trackConn(LP.CharacterAdded:Connect(function(char)
     task.wait(0.8)
     applyWalkSpeed(char)
     applyJumpPower(char)
-    if State.fly then
-        -- 重生后 Fly 需重新挂载
-        Fly.enabled = false
-        if Fly.bv then Fly.bv:Destroy() Fly.bv = nil end
+    -- 重生后如果 Fly 开关是开的，重新挂载 BodyVelocity
+    if Fly.enabled then
+        local hrp = char:WaitForChild("HumanoidRootPart", 3)
+        if hrp then
+            local old = hrp:FindFirstChild("SAHUB_FLY")
+            if old then old:Destroy() end
+            Fly.bv = new("BodyVelocity", {
+                Name = "SAHUB_FLY",
+                MaxForce = Vector3.new(1e5, 1e5, 1e5),
+                Velocity = Vector3.new(),
+            }, hrp)
+        end
     end
     if State.esp then
         attachESP(char)
     end
-end)
+end))
 
--- 初始应用
 if LP.Character then
     applyWalkSpeed(LP.Character)
     applyJumpPower(LP.Character)
 end
 
 --============================================================
--- 13. 卸载器
+-- 13. 卸载器（含全局连接清理）
 --============================================================
 local function destroy()
     pcall(function()
+        for _, c in ipairs(GlobalConns) do
+            if typeof(c) == "RBXScriptConnection" and c.Connected then
+                c:Disconnect()
+            end
+        end
+        GlobalConns = {}
         if noclipConn then noclipConn:Disconnect() end
         if infJumpConn then infJumpConn:Disconnect() end
         for _, c in ipairs(espConns) do
@@ -1145,11 +1146,11 @@ if getgenv then
 end
 
 -- 快捷键：右 Ctrl 隐藏/显示
-UserInputService.InputBegan:Connect(function(input, gp)
+trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.RightControl then
         win.Visible = not win.Visible
     end
-end)
+end))
 
-print("[SA HUB] 加载完成 · by 零屿 · v1.0.0")
+print("[SA HUB] 加载完成 · by 零屿 · v1.0.1")
