@@ -5,6 +5,12 @@ local UserInputService = game:GetService("UserInputService")
 local TeleportService = game:GetService("TeleportService")
 local LP = Players.LocalPlayer
 
+--============================================================
+-- ⚠️ 头像 ID 配置
+--============================================================
+local AvatarImageId = "rbxassetid://83125797391597" -- L 头像
+--============================================================
+
 if getgenv then
     if type(getgenv().SA_HUB_DESTROY) == "function" then pcall(getgenv().SA_HUB_DESTROY) end
     getgenv().SA_HUB_LOADED = true
@@ -83,15 +89,86 @@ win.ClipsDescendants = false
 local sidebar = new("Frame", { Size = UDim2.new(0, Theme.SIDEBAR_W, 1, -24), Position = UDim2.new(0, 12, 0, 12), BackgroundColor3 = Theme.mainBg, BackgroundTransparency = 0.9, BorderSizePixel = 0 }, win)
 corner(sidebar, 12); stroke(sidebar, Color3.fromRGB(255, 255, 255), 0.4, 1)
 
-local logo = new("TextLabel", { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.new(0, 0, 0, 8), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA HUB", TextSize = 26, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Center }, sidebar)
-new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0.0, Theme.accent), ColorSequenceKeypoint.new(1.0, Theme.accent2) }) }, logo)
-new("TextLabel", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "作者：零屿", TextSize = 12, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Center }, sidebar)
+--============================================================
+-- 纯代码绘制 SA HUB Logo (含皇冠与环绕流光)
+--============================================================
+local logoFrame = new("Frame", {
+    Size = UDim2.new(0, 140, 0, 90),
+    Position = UDim2.new(0.5, -70, 0, 0),
+    BackgroundTransparency = 1
+}, sidebar)
+
+new("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 28),
+    Position = UDim2.new(0, 0, 0, -2),
+    BackgroundTransparency = 1,
+    Font = Theme.fontBold,
+    Text = "👑",
+    TextSize = 26,
+    TextColor3 = Theme.accent2,
+    TextStrokeColor3 = Theme.accent,
+    TextStrokeTransparency = 0.5
+}, logoFrame)
+
+local saText = new("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 40),
+    Position = UDim2.new(0, 0, 0, 22),
+    BackgroundTransparency = 1,
+    Font = Theme.fontBold,
+    Text = "SA",
+    TextSize = 42,
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    TextStrokeColor3 = Theme.accent,
+    TextStrokeTransparency = 0.3
+}, logoFrame)
+new("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Theme.accent2),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+    }),
+    Rotation = 90
+}, saText)
+
+new("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 20),
+    Position = UDim2.new(0, 0, 0, 62),
+    BackgroundTransparency = 1,
+    Font = Theme.fontBold,
+    Text = "HUB",
+    TextSize = 22,
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    TextStrokeColor3 = Theme.accent,
+    TextStrokeTransparency = 0.3
+}, logoFrame)
+
+local ring = new("Frame", {
+    Size = UDim2.new(0, 110, 0, 110),
+    Position = UDim2.new(0.5, -55, 0.5, -55),
+    BackgroundTransparency = 1,
+    ZIndex = -1
+}, logoFrame)
+corner(ring, 55)
+local ringStroke = stroke(ring, Theme.accent, 0.3, 2)
+local ringGrad = new("UIGradient", { Rotation = 0 }, ringStroke)
+ringGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0.0, Theme.accent),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(1.0, Theme.accent)
+})
+
+trackConn(RunService.RenderStepped:Connect(function()
+    if ringGrad and ringGrad.Parent then
+        ringGrad.Rotation = (tick() * 60) % 360
+    end
+end))
+
+new("TextLabel", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 0, 96), BackgroundTransparency = 1, Font = Theme.font, Text = "作者：零屿", TextSize = 12, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Center }, sidebar)
 
 local content = new("Frame", { Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24), Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12), BackgroundColor3 = Theme.mainBg, BackgroundTransparency = 0.9, BorderSizePixel = 0, ClipsDescendants = true }, win)
 corner(content, 12); stroke(content, Color3.fromRGB(255, 255, 255), 0.4, 1)
 
 local tabs = {}
-local tabY = 84
+local tabY = 125
 
 local function switchTab(name)
     for n, t in pairs(tabs) do
@@ -119,7 +196,6 @@ local function createTab(name, display)
     tabs[name] = { button = btn, page = page, indicator = ind }
     trackConn(btn.MouseButton1Click:Connect(function() switchTab(name) end))
     
-    -- 页面内部的 Y 轴计数器
     page:SetAttribute("NextY", 0)
     return page
 end
@@ -302,6 +378,46 @@ local function setESP(state)
     else for _, c in ipairs(espConns) do if c.Connected then c:Disconnect() end end; espConns = {}; for _, p in ipairs(Players:GetPlayers()) do detachESP(p.Character) end end
 end
 
+--============================================================
+-- 页面组装 (先建作者页，再建功能页，这样作者信息就在上面了)
+--============================================================
+local pageAuthor = createTab("author", "作者信息")
+local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageAuthor)
+corner(authorCard, 12); stroke(authorCard, Color3.fromRGB(255, 255, 255), 0.5, 1)
+
+local avatar = new("ImageLabel", { 
+    Size = UDim2.new(0, 72, 0, 72), 
+    Position = UDim2.new(0, 16, 0.5, -36), 
+    BackgroundColor3 = Theme.accent, 
+    BorderSizePixel = 0,
+    Image = AvatarImageId,
+    ScaleType = Enum.ScaleType.Crop
+}, authorCard)
+corner(avatar, 36); stroke(avatar, Color3.fromRGB(255, 255, 255), 0.4, 2)
+
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 20, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.1.8", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+pageAuthor:SetAttribute("NextY", 130)
+
+local function makeInfoRow(parent, key, value, accent)
+    local y = parent:GetAttribute("NextY") or 0
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 38), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.5, 1)
+    new("TextLabel", { Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = key, TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    new("TextLabel", { Size = UDim2.new(0.58, -14, 1, 0), Position = UDim2.new(0.42, 0, 0, 0), BackgroundTransparency = 1, Font = accent and Theme.fontBold or Theme.fontSemi, Text = value, TextSize = 13, TextColor3 = accent or Theme.text, TextXAlignment = Enum.TextXAlignment.Right }, row)
+    parent:SetAttribute("NextY", y + 38 + 10)
+    updateCanvas(parent)
+end
+
+makeSection(pageAuthor, "详细列表")
+makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
+makeInfoRow(pageAuthor, "身份", "SA HUB 核心开发者")
+makeInfoRow(pageAuthor, "脚本", "SA HUB")
+makeInfoRow(pageAuthor, "版本", "v1.1.8", Theme.accent)
+makeInfoRow(pageAuthor, "联系方式", "[待填写]")
+
+
 local pageMain = createTab("main", "功能")
 makeSection(pageMain, "移动增强")
 makeSlider(pageMain, "行走速度", 16, 300, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
@@ -323,34 +439,7 @@ makeButton(pageMain, "切换服务器", function()
     end)
 end)
 
-local pageAuthor = createTab("author", "作者信息")
-local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageAuthor)
-corner(authorCard, 12); stroke(authorCard, Color3.fromRGB(255, 255, 255), 0.5, 1)
-local avatar = new("Frame", { Size = UDim2.new(0, 72, 0, 72), Position = UDim2.new(0, 16, 0.5, -36), BackgroundColor3 = Theme.accent, BorderSizePixel = 0 }, authorCard)
-corner(avatar, 36)
-new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零", TextSize = 32, TextColor3 = Color3.fromRGB(255, 255, 255) }, avatar)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 20, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.1.5", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-pageAuthor:SetAttribute("NextY", 130)
-
-local function makeInfoRow(parent, key, value, accent)
-    local y = parent:GetAttribute("NextY") or 0
-    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 38), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
-    corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.5, 1)
-    new("TextLabel", { Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = key, TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
-    new("TextLabel", { Size = UDim2.new(0.58, -14, 1, 0), Position = UDim2.new(0.42, 0, 0, 0), BackgroundTransparency = 1, Font = accent and Theme.fontBold or Theme.fontSemi, Text = value, TextSize = 13, TextColor3 = accent or Theme.text, TextXAlignment = Enum.TextXAlignment.Right }, row)
-    parent:SetAttribute("NextY", y + 38 + 10)
-    updateCanvas(parent)
-end
-
-makeSection(pageAuthor, "详细列表")
-makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
-makeInfoRow(pageAuthor, "身份", "SA HUB 核心开发者")
-makeInfoRow(pageAuthor, "脚本", "SA HUB")
-makeInfoRow(pageAuthor, "版本", "v1.1.5", Theme.accent)
-makeInfoRow(pageAuthor, "联系方式", "[待填写]")
-
+-- 默认还是打开功能页，但侧边栏顺序已经换了
 switchTab("main")
 
 local dragging, dragStart, startPos
