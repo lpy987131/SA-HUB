@@ -1,5 +1,5 @@
 --============================================================
---  SA HUB  —  Voxel Wars 隐蔽防封版
+--  SA HUB  —  多服务器智能识别框架
 --  Author : 零屿
 --  Version: v1.0.0
 --============================================================
@@ -31,6 +31,7 @@ local Theme = {
     accent = Color3.fromRGB(0, 150, 255),
     accent2 = Color3.fromRGB(150, 80, 255),
     danger = Color3.fromRGB(255, 69, 58),
+    success = Color3.fromRGB(50, 255, 150),
     W = 692, H = 480, SIDEBAR_W = 184, RADIUS = 16,
     fontBold = Enum.Font.SourceSansBold,
     fontSemi = Enum.Font.SourceSansSemibold,
@@ -63,7 +64,6 @@ local function frosted(parent, radius, transparency)
     return f
 end
 
--- 隐蔽化处理：将GUI塞入更难检测的层级
 local function getGuiParent()
     if gethui then
         local ok, hui = pcall(gethui)
@@ -74,11 +74,9 @@ local function getGuiParent()
     return LP:WaitForChild("PlayerGui")
 end
 
--- 随机化名字，防止特征扫描
 local gui = new("ScreenGui", { Name = tostring(math.random(100000,999999)) .. "_Config", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true })
 gui.Parent = getGuiParent()
 
--- 调用执行器 API 保护 GUI (防截图/防扫描)
 pcall(function()
     if syn and syn.protect_gui then syn.protect_gui(gui) end
     if protectgui then protectgui(gui) end
@@ -224,21 +222,26 @@ local function makeButton(parent, text, callback, danger)
     parent:SetAttribute("NextY", y + 40 + 10); updateCanvas(parent)
 end
 
+local function makeInfoRow(parent, key, value, accent)
+    local y = parent:GetAttribute("NextY") or 0
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 38), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.85, 1)
+    new("TextLabel", { Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = key, TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    new("TextLabel", { Size = UDim2.new(0.58, -14, 1, 0), Position = UDim2.new(0.42, 0, 0, 0), BackgroundTransparency = 1, Font = accent and Theme.fontBold or Theme.fontSemi, Text = value, TextSize = 13, TextColor3 = accent or Theme.text, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd }, row)
+    parent:SetAttribute("NextY", y + 38 + 10); updateCanvas(parent)
+end
+
 --============================================================
--- 隐蔽功能逻辑
+-- 基础功能逻辑 (通用)
 --============================================================
-local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false, esp = false, aimbot = false, magic = false }
+local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false }
 local Fly = { enabled = false, bv = nil, speed = 50 }
 local flyKeys = { W = false, A = false, S = false, D = false, Up = false, Down = false }
-local noclipConn, infJumpConn, espConns = {}
-local AimbotFOV = 120
-local AimbotSmooth = 30
-local AimbotTargetPart = "Head"
+local noclipConn, infJumpConn
 
 local function applyWalkSpeed(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = State.speed end end
 local function applyJumpPower(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = State.jump end end
 
--- Fly
 trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     if gp or not Fly.enabled then return end
     local k = input.KeyCode
@@ -270,8 +273,6 @@ local function setFly(state)
     if state then if not mountFly() then task.delay(1, function() if Fly.enabled then mountFly() end end) end
     else if Fly.bv then Fly.bv:Destroy(); Fly.bv = nil end; for k in pairs(flyKeys) do flyKeys[k] = false end end
 end
-
--- Noclip & InfJump
 local function setNoclip(state)
     State.noclip = state
     if state then
@@ -290,84 +291,41 @@ local function setInfJump(state)
     else if infJumpConn then infJumpConn:Disconnect(); infJumpConn = nil end end
 end
 
--- Voxel ESP
-local chamsFolder = new("Folder", { Name = "Render" }, workspace)
-local function attachESP(char)
-    if not char then return end
-    for _, part in ipairs(char:GetDescendants()) do
-        if part:IsA("BasePart") then
-            new("Highlight", { Name = "Visual", Adornee = part, FillColor = Theme.accent, FillTransparency = 0.6, OutlineColor = Color3.fromRGB(255, 255, 255), OutlineTransparency = 0 }, chamsFolder)
+--============================================================
+-- 🚀 多游戏智能识别与专属功能库
+--============================================================
+local KnownGames = {
+    -- 示例 1：底板服
+    [4483381587] = {
+        Name = "底板测试服",
+        Tab = "底板专属",
+        Init = function(page)
+            makeSection(page, "底板脚本")
+            makeButton(page, "你好，底板", function() 
+                print("执行底板专属脚本")
+            end)
         end
-    end
-end
-local function detachESP(char)
-    if not char then return end
-    for _, hl in ipairs(chamsFolder:GetChildren()) do
-        if hl.Adornee and hl.Adornee:IsDescendantOf(char) then hl:Destroy() end
-    end
-end
-local function setESP(state)
-    State.esp = state
-    if state then
-        for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then attachESP(p.Character); table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP))) end end
-        table.insert(espConns, trackConn(Players.PlayerAdded:Connect(function(p) if p ~= LP then attachESP(p.Character); table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP))) end end)))
-    else
-        for _, c in ipairs(espConns) do if c.Connected then c:Disconnect() end end; espConns = {}
-        for _, hl in ipairs(chamsFolder:GetChildren()) do hl:Destroy() end
-    end
-end
+    },
+    
+    -- 示例 2：未来如果加方块大战，往这里写
+    -- [123456789] = {
+    --     Name = "方块大战",
+    --     Tab = "方块大战",
+    --     Init = function(page)
+    --         makeSection(page, "战斗辅助")
+    --         makeToggle(page, "静默自瞄", false, function(v) 
+    --             -- 自瞄逻辑
+    --         end)
+    --     end
+    -- },
+}
 
--- Voxel Aimbot
-local function getTarget()
-    local closest, shortest = nil, AimbotFOV
-    local cam = workspace.CurrentCamera
-    if not cam then return nil end
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LP and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health > 0 then
-            local part = p.Character:FindFirstChild(AimbotTargetPart) or p.Character:FindFirstChild("HumanoidRootPart")
-            if part then
-                local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
-                if onScreen then
-                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)).Magnitude
-                    if dist < shortest then shortest = dist; closest = part end
-                end
-            end
-        end
-    end
-    return closest
-end
-
-trackConn(RunService.RenderStepped:Connect(function()
-    if State.aimbot then
-        local target = getTarget()
-        if target and workspace.CurrentCamera then
-            local currentCF = workspace.CurrentCamera.CFrame
-            local targetCF = CFrame.new(currentCF.Position, target.Position)
-            local alpha = math.clamp(AimbotSmooth / 100, 0.01, 1)
-            workspace.CurrentCamera.CFrame = currentCF:Lerp(targetCF, alpha)
-        end
-    end
-end))
-
--- Magic Bullet
-trackConn(RunService.Heartbeat:Connect(function()
-    if State.magic then
-        local target = getTarget()
-        if target and (target.Position - (LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") and LP.Character.HumanoidRootPart.Position or Vector3.zero)).Magnitude < 150 then
-            for _, obj in ipairs(workspace:GetChildren()) do
-                if obj:IsA("BasePart") and (obj.Name:lower():find("bullet") or obj.Name:lower():find("projectile")) then
-                    if obj.Position:Distance(target.Position) < 150 then
-                        obj.CFrame = CFrame.new(obj.Position, target.Position)
-                        obj.Velocity = (target.Position - obj.Position).Unit * 250
-                    end
-                end
-            end
-        end
-    end
-end))
+local currentPlaceId = game.PlaceId
+local currentGameProfile = KnownGames[currentPlaceId]
+local currentGameName = currentGameProfile and currentGameProfile.Name or "通用/未知游戏"
 
 --============================================================
--- 页面组装 (作者 -> 功能 -> 方块大战)
+-- 页面组装 (作者 -> 游戏专属 -> 基础功能 -> 服务器)
 --============================================================
 
 -- 1. 作者信息
@@ -384,23 +342,19 @@ new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.0.0", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 pageAuthor:SetAttribute("NextY", 130)
 
-local function makeInfoRow(parent, key, value, accent)
-    local y = parent:GetAttribute("NextY") or 0
-    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 38), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
-    corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.85, 1)
-    new("TextLabel", { Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = key, TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
-    new("TextLabel", { Size = UDim2.new(0.58, -14, 1, 0), Position = UDim2.new(0.42, 0, 0, 0), BackgroundTransparency = 1, Font = accent and Theme.fontBold or Theme.fontSemi, Text = value, TextSize = 13, TextColor3 = accent or Theme.text, TextXAlignment = Enum.TextXAlignment.Right }, row)
-    parent:SetAttribute("NextY", y + 38 + 10); updateCanvas(parent)
-end
-
 makeSection(pageAuthor, "详细列表")
 makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
 makeInfoRow(pageAuthor, "身份", "SA HUB 核心开发者")
-makeInfoRow(pageAuthor, "脚本", "SA HUB")
 makeInfoRow(pageAuthor, "版本", "v1.0.0", Theme.accent)
 makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 
--- 2. 基础功能
+-- 2. 游戏专属 (动态识别加载)
+if currentGameProfile then
+    local pageExclusive = createTab("exclusive", currentGameProfile.Tab)
+    currentGameProfile.Init(pageExclusive)
+end
+
+-- 3. 基础功能 (通用)
 local pageMain = createTab("main", "基础功能")
 makeSection(pageMain, "移动增强")
 makeSlider(pageMain, "行走速度", 16, 200, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
@@ -409,33 +363,47 @@ makeToggle(pageMain, "飞行模式 (WASD控制)", false, setFly)
 makeSlider(pageMain, "飞行速度 (防封上限100)", 10, 100, Fly.speed, function(v) Fly.speed = v end)
 makeToggle(pageMain, "穿墙模式", false, setNoclip)
 makeToggle(pageMain, "无限跳跃", false, setInfJump)
-makeSection(pageMain, "服务器操作")
-makeButton(pageMain, "重新加入游戏", function() pcall(function() TeleportService:Teleport(game.PlaceId, LP) end) end)
-makeButton(pageMain, "切换服务器 (防自动执行)", function()
-    pcall(function()
-        local res = game:GetService("HttpService"):JSONDecode(game:HttpGet(("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)))
-        local list = {}
-        for _, s in ipairs(res.data or {}) do if s.id ~= game.JobId and s.playing < s.maxPlayers then table.insert(list, s.id) end end
-        if #list > 0 then
-            if getgenv then getgenv().SA_HUB_AUTO_EXEC = false end
-            if queue_on_teleport then queue_on_teleport("") end
-            TeleportService:TeleportToPlaceInstance(game.PlaceId, list[math.random(1, #list)], LP)
-        end
-    end)
-end, true)
 
--- 3. 方块大战
-local pageVoxel = createTab("voxel", "方块大战")
-makeSection(pageVoxel, "自瞄与追踪 (防封优化)")
-makeToggle(pageVoxel, "平滑自瞄 (非硬锁)", false, function(v) State.aimbot = v end)
-makeSlider(pageVoxel, "平滑度 (越小越快)", 1, 100, AimbotSmooth, function(v) AimbotSmooth = v end)
-makeSlider(pageVoxel, "自瞄范围 (FOV)", 50, 500, AimbotFOV, function(v) AimbotFOV = v end)
-makeToggle(pageVoxel, "魔法子弹追踪", false, function(v) State.magic = v end)
+-- 4. 服务器识别与管理
+local pageServer = createTab("server", "服务器")
+makeSection(pageServer, "服务器识别")
+makeInfoRow(pageServer, "当前游戏", currentGameName, currentGameProfile and Theme.success or Theme.subtext)
+makeInfoRow(pageServer, "PlaceId", tostring(currentPlaceId), Theme.accent)
 
-makeSection(pageVoxel, "视觉")
-makeToggle(pageVoxel, "方块高亮透视", false, setESP)
+makeSection(pageServer, "服务器操作")
+makeButton(pageServer, "重新加入游戏", function() pcall(function() TeleportService:Teleport(game.PlaceId, LP) end) end)
 
-switchTab("author")
+if currentGameProfile then
+    -- 只有在识别到特定游戏时，才显示极速换服，防止在其他游戏误触
+    makeButton(pageServer, "切换服务器 (极速换服)", function()
+        pcall(function()
+            local res = game:GetService("HttpService"):JSONDecode(game:HttpGet(("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)))
+            local list = {}
+            for _, s in ipairs(res.data or {}) do if s.id ~= game.JobId and s.playing < s.maxPlayers then table.insert(list, s.id) end end
+            if #list > 0 then
+                if getgenv then getgenv().SA_HUB_AUTO_EXEC = false end
+                if queue_on_teleport then queue_on_teleport("") end
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, list[math.random(1, #list)], LP)
+            end
+        end)
+    end, true)
+else
+    local warnLabel = new("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 40),
+        BackgroundColor3 = Theme.danger,
+        BackgroundTransparency = 0.8,
+        Font = Theme.fontSemi,
+        Text = "当前地图未配置专属脚本，仅显示通用功能",
+        TextSize = 13,
+        TextColor3 = Theme.danger,
+        TextWrapped = true
+    }, pageServer)
+    corner(warnLabel, 10); stroke(warnLabel, Theme.danger, 0.5, 1)
+    pageServer:SetAttribute("NextY", (pageServer:GetAttribute("NextY") or 0) + 50); updateCanvas(pageServer)
+end
+
+-- 默认打开第一个 Tab
+if currentGameProfile then switchTab("exclusive") else switchTab("author") end
 
 --============================================================
 -- 拖拽与弹窗
@@ -512,7 +480,6 @@ trackConn(LP.CharacterAdded:Connect(function(char)
     task.wait(0.8)
     applyWalkSpeed(char); applyJumpPower(char)
     if Fly.enabled and char:FindFirstChild("HumanoidRootPart") then mountFly() end
-    if State.esp then attachESP(char) end
 end))
 if LP.Character then applyWalkSpeed(LP.Character); applyJumpPower(LP.Character) end
 
@@ -521,7 +488,6 @@ local function destroy()
     if noclipConn then noclipConn:Disconnect() end
     if infJumpConn then infJumpConn:Disconnect() end
     if Fly.bv then Fly.bv:Destroy() end
-    if chamsFolder then chamsFolder:Destroy() end
     gui:Destroy()
     if getgenv then getgenv().SA_HUB_LOADED = nil end
 end
