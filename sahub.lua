@@ -1,5 +1,5 @@
 --============================================================
---  SA HUB  —  多服务器智能识别框架
+--  SA HUB  —  多游戏独立列表版 (固定顺序)
 --  Author : 零屿
 --  Version: v1.0.0
 --============================================================
@@ -234,7 +234,8 @@ end
 --============================================================
 -- 基础功能逻辑 (通用)
 --============================================================
-local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false }
+local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false, autoFeed = false }
+local FeedRange = 50
 local Fly = { enabled = false, bv = nil, speed = 50 }
 local flyKeys = { W = false, A = false, S = false, D = false, Up = false, Down = false }
 local noclipConn, infJumpConn
@@ -292,40 +293,75 @@ local function setInfJump(state)
 end
 
 --============================================================
--- 🚀 多游戏智能识别与专属功能库
+-- 🐶 动物自动投喂逻辑
 --============================================================
-local KnownGames = {
-    -- 示例 1：底板服
-    [4483381587] = {
-        Name = "底板测试服",
-        Tab = "底板专属",
-        Init = function(page)
-            makeSection(page, "底板脚本")
-            makeButton(page, "你好，底板", function() 
-                print("执行底板专属脚本")
-            end)
+local function startAutoFeed()
+    task.spawn(function()
+        while State.autoFeed do
+            local char = LP.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            
+            if hrp and hum and hum.Health > 0 then
+                local food = char:FindFirstChildWhichIsA("Tool")
+                if not food then
+                    local backpack = LP:FindFirstChild("Backpack")
+                    if backpack then
+                        for _, tool in ipairs(backpack:GetChildren()) do
+                            if tool:IsA("Tool") then
+                                local name = string.lower(tool.Name)
+                                if name:find("food") or name:find("apple") or name:find("meat") or name:find("treat") or name:find("feed") or name:find("carrot") then
+                                    tool.Parent = char
+                                    food = tool
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+
+                local targetAnimal = nil
+                local closestDist = FeedRange
+                
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if obj:IsA("Model") and obj ~= char then
+                        local name = string.lower(obj.Name)
+                        if name:find("pet") or name:find("animal") or name:find("dog") or name:find("cat") or name:find("bird") or name:find("bunny") then
+                            local animalPart = obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart
+                            local animalHum = obj:FindFirstChildOfClass("Humanoid")
+                            if animalPart and (not animalHum or animalHum.Health > 0) then
+                                local dist = (animalPart.Position - hrp.Position).Magnitude
+                                if dist < closestDist then
+                                    closestDist = dist
+                                    targetAnimal = animalPart
+                                end
+                            end
+                        end
+                    end
+                end
+
+                if food and targetAnimal then
+                    if closestDist > 6 then
+                        hum:MoveTo(targetAnimal.Position)
+                        task.wait(0.2)
+                    else
+                        hum:MoveTo(hrp.Position)
+                        pcall(function() food:Activate() end)
+                        task.wait(1)
+                    end
+                else
+                    task.wait(0.5)
+                end
+            else
+                task.wait(1)
+            end
+            task.wait(0.1)
         end
-    },
-    
-    -- 示例 2：未来如果加方块大战，往这里写
-    -- [123456789] = {
-    --     Name = "方块大战",
-    --     Tab = "方块大战",
-    --     Init = function(page)
-    --         makeSection(page, "战斗辅助")
-    --         makeToggle(page, "静默自瞄", false, function(v) 
-    --             -- 自瞄逻辑
-    --         end)
-    --     end
-    -- },
-}
-
-local currentPlaceId = game.PlaceId
-local currentGameProfile = KnownGames[currentPlaceId]
-local currentGameName = currentGameProfile and currentGameProfile.Name or "通用/未知游戏"
+    end)
+end
 
 --============================================================
--- 页面组装 (作者 -> 游戏专属 -> 基础功能 -> 服务器)
+-- 📄 页面组装 (严格按照要求顺序排列)
 --============================================================
 
 -- 1. 作者信息
@@ -348,62 +384,79 @@ makeInfoRow(pageAuthor, "身份", "SA HUB 核心开发者")
 makeInfoRow(pageAuthor, "版本", "v1.0.0", Theme.accent)
 makeInfoRow(pageAuthor, "联系方式", "[待填写]")
 
--- 2. 游戏专属 (动态识别加载)
-if currentGameProfile then
-    local pageExclusive = createTab("exclusive", currentGameProfile.Tab)
-    currentGameProfile.Init(pageExclusive)
-end
+-- 2. 功能示例 (现在第二)
+local pageExample = createTab("example", "功能示例")
 
--- 3. 基础功能 (通用)
+makeSection(pageExample, "📁 通用基础脚本")
+makeToggle(pageExample, "移动加速 (仅展示)", false)
+makeToggle(pageExample, "飞行模式 (仅展示)", false)
+makeToggle(pageExample, "穿墙模式 (仅展示)", false)
+makeToggle(pageExample, "无限跳跃 (仅展示)", false)
+
+makeSection(pageExample, "🐶 宠物/模拟器游戏")
+makeToggle(pageExample, "自动投喂动物 (仅展示)", false)
+makeToggle(pageExample, "自动跟随宠物 (仅展示)", false)
+makeToggle(pageExample, "自动拾取掉落物 (仅展示)", false)
+makeToggle(pageExample, "宠物属性修改 (仅展示)", false)
+
+makeSection(pageExample, "🔫 射击/对战游戏")
+makeToggle(pageExample, "静默自瞄 (仅展示)", false)
+makeToggle(pageExample, "玩家透视 (仅展示)", false)
+makeToggle(pageExample, "子弹追踪 (仅展示)", false)
+makeToggle(pageExample, "无后座力 (仅展示)", false)
+
+makeSection(pageExample, "🌐 服务器管理")
+makeButton(pageExample, "极速切换服务器 (仅展示)")
+makeButton(pageExample, "防20分钟挂机踢出 (仅展示)")
+
+-- 3. 基础功能 (现在第三)
 local pageMain = createTab("main", "基础功能")
 makeSection(pageMain, "移动增强")
 makeSlider(pageMain, "行走速度", 16, 200, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
 makeSlider(pageMain, "跳跃高度", 50, 300, State.jump, function(v) State.jump = v; applyJumpPower(LP.Character) end)
-makeToggle(pageMain, "飞行模式 (WASD控制)", false, setFly)
+makeToggle(pageMain, "飞行模式 (WASD)", false, setFly)
 makeSlider(pageMain, "飞行速度 (防封上限100)", 10, 100, Fly.speed, function(v) Fly.speed = v end)
 makeToggle(pageMain, "穿墙模式", false, setNoclip)
 makeToggle(pageMain, "无限跳跃", false, setInfJump)
 
--- 4. 服务器识别与管理
-local pageServer = createTab("server", "服务器")
-makeSection(pageServer, "服务器识别")
-makeInfoRow(pageServer, "当前游戏", currentGameName, currentGameProfile and Theme.success or Theme.subtext)
-makeInfoRow(pageServer, "PlaceId", tostring(currentPlaceId), Theme.accent)
-
-makeSection(pageServer, "服务器操作")
+-- 4. 服务器操作 (现在第四)
+local pageServer = createTab("server", "服务器操作")
+makeSection(pageServer, "服务器功能")
+makeInfoRow(pageServer, "当前 PlaceId", tostring(game.PlaceId), Theme.accent)
+makeInfoRow(pageServer, "当前 JobId", game.JobId ~= "" and game.JobId or "单机/私服", Theme.accent)
 makeButton(pageServer, "重新加入游戏", function() pcall(function() TeleportService:Teleport(game.PlaceId, LP) end) end)
+makeButton(pageServer, "切换服务器 (防自动执行)", function()
+    pcall(function()
+        local res = game:GetService("HttpService"):JSONDecode(game:HttpGet(("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)))
+        local list = {}
+        for _, s in ipairs(res.data or {}) do if s.id ~= game.JobId and s.playing < s.maxPlayers then table.insert(list, s.id) end end
+        if #list > 0 then
+            if getgenv then getgenv().SA_HUB_AUTO_EXEC = false end
+            if queue_on_teleport then queue_on_teleport("") end
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, list[math.random(1, #list)], LP)
+        end
+    end)
+end, true)
 
-if currentGameProfile then
-    -- 只有在识别到特定游戏时，才显示极速换服，防止在其他游戏误触
-    makeButton(pageServer, "切换服务器 (极速换服)", function()
-        pcall(function()
-            local res = game:GetService("HttpService"):JSONDecode(game:HttpGet(("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)))
-            local list = {}
-            for _, s in ipairs(res.data or {}) do if s.id ~= game.JobId and s.playing < s.maxPlayers then table.insert(list, s.id) end end
-            if #list > 0 then
-                if getgenv then getgenv().SA_HUB_AUTO_EXEC = false end
-                if queue_on_teleport then queue_on_teleport("") end
-                TeleportService:TeleportToPlaceInstance(game.PlaceId, list[math.random(1, #list)], LP)
-            end
-        end)
-    end, true)
-else
-    local warnLabel = new("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 40),
-        BackgroundColor3 = Theme.danger,
-        BackgroundTransparency = 0.8,
-        Font = Theme.fontSemi,
-        Text = "当前地图未配置专属脚本，仅显示通用功能",
-        TextSize = 13,
-        TextColor3 = Theme.danger,
-        TextWrapped = true
-    }, pageServer)
-    corner(warnLabel, 10); stroke(warnLabel, Theme.danger, 0.5, 1)
-    pageServer:SetAttribute("NextY", (pageServer:GetAttribute("NextY") or 0) + 50); updateCanvas(pageServer)
-end
+-- 5. 独立功能 (现在第五)
+local pageFeed = createTab("feed", "动物投喂")
+makeSection(pageFeed, "投喂设置")
+makeInfoRow(pageFeed, "识别食物", "Food, Apple 等", Theme.success)
+makeInfoRow(pageFeed, "识别动物", "Pet, Animal 等", Theme.success)
+makeToggle(pageFeed, "自动投喂 (自动寻路)", false, function(v) 
+    State.autoFeed = v 
+    if v then startAutoFeed() end
+end)
+makeSlider(pageFeed, "搜索范围 (格)", 20, 200, FeedRange, function(v) FeedRange = v end)
+makeSection(pageFeed, "注意事项")
+local note = new("TextLabel", { Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Font = Theme.font, Text = "脚本会自动从背包拿食物，并模拟真人走向最近的动物。\n如果没有反应，说明该游戏的食物或动物名字不在白名单里。", TextSize = 12, TextColor3 = Theme.subtext, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }, pageFeed)
+pageFeed:SetAttribute("NextY", (pageFeed:GetAttribute("NextY") or 0) + 70); updateCanvas(pageFeed)
 
--- 默认打开第一个 Tab
-if currentGameProfile then switchTab("exclusive") else switchTab("author") end
+-- ==========================================
+-- 以后新加的实际功能，继续往下写 createTab 即可
+-- ==========================================
+
+switchTab("author")
 
 --============================================================
 -- 拖拽与弹窗
@@ -484,6 +537,7 @@ end))
 if LP.Character then applyWalkSpeed(LP.Character); applyJumpPower(LP.Character) end
 
 local function destroy()
+    State.autoFeed = false
     for _, c in ipairs(GlobalConns) do if c.Connected then c:Disconnect() end end
     if noclipConn then noclipConn:Disconnect() end
     if infJumpConn then infJumpConn:Disconnect() end
