@@ -1,9 +1,3 @@
---============================================================
---  SA HUB  —  多游戏独立列表版 (固定顺序)
---  Author : 零屿
---  Version: v1.0.0
---============================================================
-
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
@@ -20,6 +14,7 @@ end
 
 local GlobalConns = {}
 local function trackConn(c) table.insert(GlobalConns, c) return c end
+local uiToggles = {} -- 用于同步 UI 开关状态
 
 local Theme = {
     bg = Color3.fromRGB(20, 22, 30),
@@ -93,6 +88,100 @@ updateScale()
 if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)) end
 
 --============================================================
+-- 📱 手机端飞行控制 UI (精美科技风)
+--============================================================
+local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local mobileFlyUI = new("Frame", { 
+    Size = UDim2.new(0, 60, 0, 204), 
+    Position = UDim2.new(1, -80, 0.5, 0), 
+    AnchorPoint = Vector2.new(1, 0.5), 
+    BackgroundTransparency = 1, 
+    Visible = false, 
+    ZIndex = 99 
+}, gui)
+
+local mobileScale = new("UIScale", { Scale = 1 }, mobileFlyUI)
+local function updateMobileScale()
+    if not workspace.CurrentCamera then return end
+    local vp = workspace.CurrentCamera.ViewportSize
+    local sc = vp.Y / 500
+    mobileScale.Scale = math.clamp(sc, 0.8, 1.2)
+end
+updateMobileScale()
+if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateMobileScale)) end
+
+-- 生成精美按钮的通用函数
+local function createFlyBtn(parent, text, yPos, color1, color2, callback)
+    local btn = new("TextButton", { 
+        Size = UDim2.new(0, 60, 0, 60), 
+        Position = UDim2.new(0, 0, 0, yPos), 
+        BackgroundColor3 = Theme.bg, 
+        BackgroundTransparency = 0.3, 
+        Text = "", 
+        AutoButtonColor = false,
+        ZIndex = 100
+    }, parent)
+    corner(btn, 30)
+    stroke(btn, Color3.fromRGB(255, 255, 255), 0.5, 1.5) -- 玻璃外边框
+
+    -- 渐变底色 (半透明科技感)
+    local bg = new("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = color1, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 100 }, btn)
+    corner(bg, 30)
+    local bgGrad = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, color1), ColorSequenceKeypoint.new(1, color2) }), Rotation = 90 }, bg)
+
+    -- 图标文字
+    local label = new("TextLabel", { 
+        Size = UDim2.new(1, 0, 1, 0), 
+        BackgroundTransparency = 1, 
+        Font = Theme.fontBold, 
+        Text = text, 
+        TextSize = 24, 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        ZIndex = 101 
+    }, btn)
+    
+    -- 图标发光
+    local lblStroke = new("UIStroke", { Color = color1, Transparency = 0, Thickness = 2 }, label)
+
+    -- 按压动画
+    local isHolding = false
+    trackConn(btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            isHolding = true
+            tween(btn, 0.1, { Size = UDim2.new(0, 52, 0, 52), Position = UDim2.new(0, 4, 0, yPos + 4) })
+            tween(label, 0.1, { TextSize = 20 })
+            if callback then callback(true) end
+        end
+    end))
+    trackConn(btn.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            isHolding = false
+            tween(btn, 0.15, { Size = UDim2.new(0, 60, 0, 60), Position = UDim2.new(0, 0, 0, yPos) })
+            tween(label, 0.15, { TextSize = 24 })
+            if callback then callback(false) end
+        end
+    end))
+    
+    -- 如果只是点击按钮（例如停止），松开时触发
+    if not callback then
+        trackConn(btn.MouseButton1Click:Connect(function() end)) 
+    end
+    return btn
+end
+
+-- 停止按钮
+local btnStop = createFlyBtn(mobileFlyUI, "✕", 0, Theme.danger, Color3.fromRGB(150, 20, 30), nil)
+trackConn(btnStop.MouseButton1Click:Connect(function() setFly(false) end))
+
+-- 上升按钮
+local mobileUp = false
+createFlyBtn(mobileFlyUI, "▲", 72, Theme.accent, Theme.accent2, function(state) mobileUp = state end)
+
+-- 下降按钮
+local mobileDown = false
+createFlyBtn(mobileFlyUI, "▼", 144, Color3.fromRGB(100, 110, 130), Color3.fromRGB(50, 60, 80), function(state) mobileDown = state end)
+
+--============================================================
 -- 主窗口 UI
 --============================================================
 local win = frosted(gui, Theme.RADIUS)
@@ -125,17 +214,52 @@ local function switchTab(name)
     for n, t in pairs(tabs) do
         t.page.Visible = (n == name)
         if t.button then
-            t.button.BackgroundTransparency = (n == name) and 0.8 or 1
-            t.button.TextColor3 = (n == name) and Theme.text or Theme.subtext
-            if t.indicator then t.indicator.Visible = (n == name) end
+            local isActive = (n == name)
+            t.button.BackgroundTransparency = isActive and 0.8 or 1
+            if t.button:FindFirstChild("TabText") then
+                t.button.TabText.TextColor3 = isActive and Theme.text or Theme.subtext
+            end
+            if t.button:FindFirstChild("TabIcon") then
+                local icon = t.button.TabIcon
+                icon.TextColor3 = isActive and Color3.fromRGB(255, 255, 255) or Theme.subtext
+                icon.TextStrokeTransparency = isActive and 0 or 1
+            end
+            if t.indicator then t.indicator.Visible = isActive end
         end
     end
 end
 
-local function createTab(name, display)
-    local btn = new("TextButton", { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 0, tabY), BackgroundColor3 = Theme.bg, BackgroundTransparency = 1, BorderSizePixel = 0, Font = Theme.fontSemi, Text = display, TextSize = 14, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false }, sidebar)
+local function createTab(name, display, iconText)
+    local btn = new("TextButton", { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 0, tabY), BackgroundColor3 = Theme.bg, BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, sidebar)
     corner(btn, 8)
-    new("UIPadding", { PaddingLeft = UDim.new(0, 12) }, btn)
+    
+    local icon = new("TextLabel", {
+        Name = "TabIcon",
+        Size = UDim2.new(0, 30, 1, 0),
+        Position = UDim2.new(0, 6, 0, 0),
+        BackgroundTransparency = 1,
+        Font = Theme.fontBold,
+        Text = iconText,
+        TextSize = 16,
+        TextColor3 = Theme.subtext,
+        TextStrokeColor3 = Theme.accent,
+        TextStrokeTransparency = 1,
+        TextXAlignment = Enum.TextXAlignment.Center
+    }, btn)
+    new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }) }, icon)
+
+    local text = new("TextLabel", {
+        Name = "TabText",
+        Size = UDim2.new(1, -44, 1, 0),
+        Position = UDim2.new(0, 42, 0, 0),
+        BackgroundTransparency = 1,
+        Font = Theme.fontSemi,
+        Text = display,
+        TextSize = 14,
+        TextColor3 = Theme.subtext,
+        TextXAlignment = Enum.TextXAlignment.Left
+    }, btn)
+
     local ind = new("Frame", { Size = UDim2.new(0, 3, 0.55, 0), Position = UDim2.new(0, -4, 0.225, 0), BackgroundColor3 = Theme.accent, BorderSizePixel = 0, Visible = false }, btn)
     corner(ind, 2)
     tabY = tabY + 38 + 6
@@ -154,7 +278,7 @@ local function makeSection(parent, title)
     parent:SetAttribute("NextY", y + 26 + 6); updateCanvas(parent)
 end
 
-local function makeToggle(parent, text, default, callback)
+local function makeToggle(parent, text, default, callback, key)
     local y = parent:GetAttribute("NextY") or 0
     local row = new("Frame", { Size = UDim2.new(1, 0, 0, 42), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
     corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.85, 1)
@@ -175,7 +299,10 @@ local function makeToggle(parent, text, default, callback)
     local click = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, row)
     trackConn(click.MouseButton1Click:Connect(function() state = not state; apply(false) end))
     apply(true)
+    
+    if key then uiToggles[key] = function(newState, silent) state = newState; apply(silent) end end
     parent:SetAttribute("NextY", y + 42 + 10); updateCanvas(parent)
+    return row
 end
 
 local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
@@ -234,8 +361,7 @@ end
 --============================================================
 -- 基础功能逻辑 (通用)
 --============================================================
-local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false, autoFeed = false }
-local FeedRange = 50
+local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false }
 local Fly = { enabled = false, bv = nil, speed = 50 }
 local flyKeys = { W = false, A = false, S = false, D = false, Up = false, Down = false }
 local noclipConn, infJumpConn
@@ -244,7 +370,7 @@ local function applyWalkSpeed(char) local hum = char and char:FindFirstChildOfCl
 local function applyJumpPower(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = State.jump end end
 
 trackConn(UserInputService.InputBegan:Connect(function(input, gp)
-    if gp or not Fly.enabled then return end
+    if gp or not Fly.enabled or isMobile then return end
     local k = input.KeyCode
     if k == Enum.KeyCode.W then flyKeys.W = true elseif k == Enum.KeyCode.A then flyKeys.A = true elseif k == Enum.KeyCode.S then flyKeys.S = true elseif k == Enum.KeyCode.D then flyKeys.D = true elseif k == Enum.KeyCode.Space then flyKeys.Up = true elseif k == Enum.KeyCode.LeftShift then flyKeys.Down = true end
 end))
@@ -252,17 +378,32 @@ trackConn(UserInputService.InputEnded:Connect(function(input)
     local k = input.KeyCode
     if k == Enum.KeyCode.W then flyKeys.W = false elseif k == Enum.KeyCode.A then flyKeys.A = false elseif k == Enum.KeyCode.S then flyKeys.S = false elseif k == Enum.KeyCode.D then flyKeys.D = false elseif k == Enum.KeyCode.Space then flyKeys.Up = false elseif k == Enum.KeyCode.LeftShift then flyKeys.Down = false end
 end))
+
 trackConn(RunService.RenderStepped:Connect(function()
     if not Fly.enabled then return end
-    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-    if not hrp or not Fly.bv or not workspace.CurrentCamera then return end
-    local cam = workspace.CurrentCamera; local move = Vector3.new()
-    if flyKeys.W then move += cam.CFrame.LookVector end; if flyKeys.S then move -= cam.CFrame.LookVector end
-    if flyKeys.A then move -= cam.CFrame.RightVector end; if flyKeys.D then move += cam.CFrame.RightVector end
-    if flyKeys.Up then move += Vector3.new(0, 1, 0) end; if flyKeys.Down then move -= Vector3.new(0, 1, 0) end
-    if move.Magnitude > 0 then move = move.Unit * math.min(Fly.speed, 100) end
+    local char = LP.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not Fly.bv or not workspace.CurrentCamera or not hum then return end
+    
+    local move = Vector3.new()
+    
+    if isMobile then
+        local md = hum.MoveDirection
+        if md.Magnitude > 0 then move = Vector3.new(md.X, 0, md.Z).Unit * Fly.speed end
+        if mobileUp then move = move + Vector3.new(0, Fly.speed, 0) end
+        if mobileDown then move = move - Vector3.new(0, Fly.speed, 0) end
+    else
+        local cam = workspace.CurrentCamera
+        if flyKeys.W then move += cam.CFrame.LookVector end; if flyKeys.S then move -= cam.CFrame.LookVector end
+        if flyKeys.A then move -= cam.CFrame.RightVector end; if flyKeys.D then move += cam.CFrame.RightVector end
+        if flyKeys.Up then move += Vector3.new(0, 1, 0) end; if flyKeys.Down then move -= Vector3.new(0, 1, 0) end
+        if move.Magnitude > 0 then move = move.Unit * Fly.speed end
+    end
+    
     Fly.bv.Velocity = move
 end))
+
 local function mountFly()
     local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return false end
     local old = hrp:FindFirstChild("SAHUB_FLY"); if old then old:Destroy() end
@@ -271,8 +412,16 @@ local function mountFly()
 end
 local function setFly(state)
     Fly.enabled = state
-    if state then if not mountFly() then task.delay(1, function() if Fly.enabled then mountFly() end end) end
-    else if Fly.bv then Fly.bv:Destroy(); Fly.bv = nil end; for k in pairs(flyKeys) do flyKeys[k] = false end end
+    State.fly = state
+    if uiToggles.fly then uiToggles.fly(state, true) end
+    if isMobile then mobileFlyUI.Visible = state end
+    if state then 
+        if not mountFly() then task.delay(1, function() if Fly.enabled then mountFly() end end) end
+    else 
+        if Fly.bv then Fly.bv:Destroy(); Fly.bv = nil end
+        for k in pairs(flyKeys) do flyKeys[k] = false end 
+        mobileUp, mobileDown = false, false
+    end
 end
 local function setNoclip(state)
     State.noclip = state
@@ -293,80 +442,12 @@ local function setInfJump(state)
 end
 
 --============================================================
--- 🐶 动物自动投喂逻辑
---============================================================
-local function startAutoFeed()
-    task.spawn(function()
-        while State.autoFeed do
-            local char = LP.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            
-            if hrp and hum and hum.Health > 0 then
-                local food = char:FindFirstChildWhichIsA("Tool")
-                if not food then
-                    local backpack = LP:FindFirstChild("Backpack")
-                    if backpack then
-                        for _, tool in ipairs(backpack:GetChildren()) do
-                            if tool:IsA("Tool") then
-                                local name = string.lower(tool.Name)
-                                if name:find("food") or name:find("apple") or name:find("meat") or name:find("treat") or name:find("feed") or name:find("carrot") then
-                                    tool.Parent = char
-                                    food = tool
-                                    break
-                                end
-                            end
-                        end
-                    end
-                end
-
-                local targetAnimal = nil
-                local closestDist = FeedRange
-                
-                for _, obj in ipairs(workspace:GetDescendants()) do
-                    if obj:IsA("Model") and obj ~= char then
-                        local name = string.lower(obj.Name)
-                        if name:find("pet") or name:find("animal") or name:find("dog") or name:find("cat") or name:find("bird") or name:find("bunny") then
-                            local animalPart = obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart
-                            local animalHum = obj:FindFirstChildOfClass("Humanoid")
-                            if animalPart and (not animalHum or animalHum.Health > 0) then
-                                local dist = (animalPart.Position - hrp.Position).Magnitude
-                                if dist < closestDist then
-                                    closestDist = dist
-                                    targetAnimal = animalPart
-                                end
-                            end
-                        end
-                    end
-                end
-
-                if food and targetAnimal then
-                    if closestDist > 6 then
-                        hum:MoveTo(targetAnimal.Position)
-                        task.wait(0.2)
-                    else
-                        hum:MoveTo(hrp.Position)
-                        pcall(function() food:Activate() end)
-                        task.wait(1)
-                    end
-                else
-                    task.wait(0.5)
-                end
-            else
-                task.wait(1)
-            end
-            task.wait(0.1)
-        end
-    end)
-end
-
---============================================================
--- 📄 页面组装 (严格按照要求顺序排列)
+-- 📄 页面组装
 --============================================================
 
--- 1. 作者信息
-local pageAuthor = createTab("author", "作者信息")
-local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageAuthor)
+-- 1. 关于
+local pageScript = createTab("about", "关于", "[ ! ]")
+local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageScript)
 corner(authorCard, 12); stroke(authorCard, Color3.fromRGB(255, 255, 255), 0.85, 1)
 
 local avatar = new("ImageLabel", { Size = UDim2.new(0, 72, 0, 72), Position = UDim2.new(0, 16, 0.5, -36), BackgroundColor3 = Color3.fromRGB(40, 45, 60), BorderSizePixel = 0, Image = AvatarImageId, ScaleType = Enum.ScaleType.Crop }, authorCard)
@@ -376,51 +457,36 @@ new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Fon
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 20, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.0.0", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-pageAuthor:SetAttribute("NextY", 130)
+pageScript:SetAttribute("NextY", 130)
 
-makeSection(pageAuthor, "详细列表")
-makeInfoRow(pageAuthor, "昵称", "零屿", Theme.accent)
-makeInfoRow(pageAuthor, "身份", "SA HUB 核心开发者")
-makeInfoRow(pageAuthor, "版本", "v1.0.0", Theme.accent)
-makeInfoRow(pageAuthor, "联系方式", "[待填写]")
+makeSection(pageScript, "作者详细列表")
+makeInfoRow(pageScript, "昵称", "零屿", Theme.accent)
+makeInfoRow(pageScript, "身份", "SA HUB 核心开发者")
+makeInfoRow(pageScript, "版本", "v1.0.0", Theme.accent)
+makeInfoRow(pageScript, "联系方式", "[待填写]")
 
--- 2. 功能示例 (现在第二)
-local pageExample = createTab("example", "功能示例")
+makeSection(pageScript, "📁 功能示例 (通用基础脚本)")
+makeToggle(pageScript, "移动加速 (仅展示)", false)
+makeToggle(pageScript, "飞行模式 (仅展示)", false)
+makeToggle(pageScript, "穿墙模式 (仅展示)", false)
+makeToggle(pageScript, "无限跳跃 (仅展示)", false)
 
-makeSection(pageExample, "📁 通用基础脚本")
-makeToggle(pageExample, "移动加速 (仅展示)", false)
-makeToggle(pageExample, "飞行模式 (仅展示)", false)
-makeToggle(pageExample, "穿墙模式 (仅展示)", false)
-makeToggle(pageExample, "无限跳跃 (仅展示)", false)
+makeSection(pageScript, "🌐 功能示例 (服务器管理)")
+makeButton(pageScript, "极速切换服务器 (仅展示)")
+makeButton(pageScript, "防20分钟挂机踢出 (仅展示)")
 
-makeSection(pageExample, "🐶 宠物/模拟器游戏")
-makeToggle(pageExample, "自动投喂动物 (仅展示)", false)
-makeToggle(pageExample, "自动跟随宠物 (仅展示)", false)
-makeToggle(pageExample, "自动拾取掉落物 (仅展示)", false)
-makeToggle(pageExample, "宠物属性修改 (仅展示)", false)
-
-makeSection(pageExample, "🔫 射击/对战游戏")
-makeToggle(pageExample, "静默自瞄 (仅展示)", false)
-makeToggle(pageExample, "玩家透视 (仅展示)", false)
-makeToggle(pageExample, "子弹追踪 (仅展示)", false)
-makeToggle(pageExample, "无后座力 (仅展示)", false)
-
-makeSection(pageExample, "🌐 服务器管理")
-makeButton(pageExample, "极速切换服务器 (仅展示)")
-makeButton(pageExample, "防20分钟挂机踢出 (仅展示)")
-
--- 3. 基础功能 (现在第三)
-local pageMain = createTab("main", "基础功能")
+-- 2. 基础功能
+local pageMain = createTab("main", "基础功能", "[ ⚙ ]")
 makeSection(pageMain, "移动增强")
 makeSlider(pageMain, "行走速度", 16, 200, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
 makeSlider(pageMain, "跳跃高度", 50, 300, State.jump, function(v) State.jump = v; applyJumpPower(LP.Character) end)
-makeToggle(pageMain, "飞行模式 (WASD)", false, setFly)
-makeSlider(pageMain, "飞行速度 (防封上限100)", 10, 100, Fly.speed, function(v) Fly.speed = v end)
+makeToggle(pageMain, "飞行模式 (WASD/摇杆)", false, setFly, "fly")
+makeSlider(pageMain, "飞行速度", 10, 100, Fly.speed, function(v) Fly.speed = v end)
 makeToggle(pageMain, "穿墙模式", false, setNoclip)
 makeToggle(pageMain, "无限跳跃", false, setInfJump)
 
--- 4. 服务器操作 (现在第四)
-local pageServer = createTab("server", "服务器操作")
+-- 3. 服务器操作
+local pageServer = createTab("server", "服务器操作", "[ ☍ ]")
 makeSection(pageServer, "服务器功能")
 makeInfoRow(pageServer, "当前 PlaceId", tostring(game.PlaceId), Theme.accent)
 makeInfoRow(pageServer, "当前 JobId", game.JobId ~= "" and game.JobId or "单机/私服", Theme.accent)
@@ -438,25 +504,7 @@ makeButton(pageServer, "切换服务器 (防自动执行)", function()
     end)
 end, true)
 
--- 5. 独立功能 (现在第五)
-local pageFeed = createTab("feed", "动物投喂")
-makeSection(pageFeed, "投喂设置")
-makeInfoRow(pageFeed, "识别食物", "Food, Apple 等", Theme.success)
-makeInfoRow(pageFeed, "识别动物", "Pet, Animal 等", Theme.success)
-makeToggle(pageFeed, "自动投喂 (自动寻路)", false, function(v) 
-    State.autoFeed = v 
-    if v then startAutoFeed() end
-end)
-makeSlider(pageFeed, "搜索范围 (格)", 20, 200, FeedRange, function(v) FeedRange = v end)
-makeSection(pageFeed, "注意事项")
-local note = new("TextLabel", { Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Font = Theme.font, Text = "脚本会自动从背包拿食物，并模拟真人走向最近的动物。\n如果没有反应，说明该游戏的食物或动物名字不在白名单里。", TextSize = 12, TextColor3 = Theme.subtext, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }, pageFeed)
-pageFeed:SetAttribute("NextY", (pageFeed:GetAttribute("NextY") or 0) + 70); updateCanvas(pageFeed)
-
--- ==========================================
--- 以后新加的实际功能，继续往下写 createTab 即可
--- ==========================================
-
-switchTab("author")
+switchTab("about")
 
 --============================================================
 -- 拖拽与弹窗
@@ -537,7 +585,6 @@ end))
 if LP.Character then applyWalkSpeed(LP.Character); applyJumpPower(LP.Character) end
 
 local function destroy()
-    State.autoFeed = false
     for _, c in ipairs(GlobalConns) do if c.Connected then c:Disconnect() end end
     if noclipConn then noclipConn:Disconnect() end
     if infJumpConn then infJumpConn:Disconnect() end
