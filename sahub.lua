@@ -104,7 +104,7 @@ if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyCha
 --============================================================
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local mobileFlyUI = new("Frame", { 
-    Size = UDim2.new(0, 60, 0, 132), -- 高度调整为 2 个按钮
+    Size = UDim2.new(0, 60, 0, 132), 
     Position = UDim2.new(1, -80, 0.5, 0), 
     AnchorPoint = Vector2.new(1, 0.5), 
     BackgroundTransparency = 1, 
@@ -355,13 +355,45 @@ end
 --============================================================
 -- 基础功能逻辑
 --============================================================
-local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false }
+local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false, esp = false }
 local Fly = { enabled = false, bv = nil, speed = 50 }
 local flyKeys = { W = false, A = false, S = false, D = false, Up = false, Down = false }
 local noclipConn, infJumpConn
 
 local function applyWalkSpeed(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = State.speed end end
 local function applyJumpPower(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = State.jump end end
+
+-- ESP 透视
+local espConns = {}
+local function attachESP(char)
+    if not char or char:FindFirstChild("SAHUB_ESP") then return end
+    local hl = new("Highlight", { Name = "SAHUB_ESP", FillColor = Theme.danger, FillTransparency = 0.5, OutlineColor = Color3.fromRGB(255, 255, 255), OutlineTransparency = 0 }, char)
+end
+local function detachESP(char)
+    if not char then return end
+    for _, c in ipairs(char:GetChildren()) do if c.Name == "SAHUB_ESP" then c:Destroy() end end
+end
+local function setESP(state)
+    State.esp = state
+    if state then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP then
+                attachESP(p.Character)
+                table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP)))
+            end
+        end
+        table.insert(espConns, trackConn(Players.PlayerAdded:Connect(function(p)
+            if p ~= LP then
+                attachESP(p.Character)
+                table.insert(espConns, trackConn(p.CharacterAdded:Connect(attachESP)))
+            end
+        end)))
+    else
+        for _, c in ipairs(espConns) do if c.Connected then c:Disconnect() end end
+        espConns = {}
+        for _, p in ipairs(Players:GetPlayers()) do detachESP(p.Character) end
+    end
+end
 
 trackConn(UserInputService.InputBegan:Connect(function(input, gp)
     if gp or not Fly.enabled or isMobile then return end
@@ -468,6 +500,8 @@ makeToggle(pageMain, "飞行模式 (WASD/摇杆)", false, setFly, "fly")
 makeSlider(pageMain, "飞行速度", 10, 100, Fly.speed, function(v) Fly.speed = v end)
 makeToggle(pageMain, "穿墙模式", false, setNoclip)
 makeToggle(pageMain, "无限跳跃", false, setInfJump)
+makeSection(pageMain, "视觉增强")
+makeToggle(pageMain, "玩家透视 (ESP)", false, setESP)
 
 local pageServer = createTab("server", "服务器操作", "[ ☍ ]")
 makeSection(pageServer, "服务器功能")
@@ -555,33 +589,65 @@ end
 local dragArea = new("TextButton", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 5 }, win)
 makeDraggable(win, dragArea)
 
+--============================================================
+-- 🚨 美化版退出确认界面
+--============================================================
+-- 全屏压暗遮罩，防止误触
+local confirmOverlay = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.6, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 99 }, gui)
+
 local confirmGui = frosted(gui, 16, 0.05)
-confirmGui.Size = UDim2.new(0, 280, 0, 140)
-confirmGui.Position = UDim2.new(0.5, -140, 0.5, -70)
+confirmGui.Size = UDim2.new(0, 300, 0, 160)
+confirmGui.Position = UDim2.new(0.5, -150, 0.5, -80)
 confirmGui.Visible = false
 confirmGui.ZIndex = 100
 
-new("TextLabel", { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 20), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "是否确定退出 SA HUB？", TextSize = 16, TextColor3 = Theme.text, ZIndex = 101 }, confirmGui)
-local yesBtn = new("TextButton", { Size = UDim2.new(0, 100, 0, 36), Position = UDim2.new(0, 20, 0, 80), BackgroundColor3 = Theme.danger, BackgroundTransparency = 0.1, Text = "退出", Font = Theme.fontSemi, TextSize = 15, TextColor3 = Color3.fromRGB(255, 255, 255), AutoButtonColor = false, ZIndex = 101 }, confirmGui)
-corner(yesBtn, 10); stroke(yesBtn, Color3.fromRGB(255, 255, 255), 0.2, 1)
-local noBtn = new("TextButton", { Size = UDim2.new(0, 100, 0, 36), Position = UDim2.new(1, -120, 0, 80), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = 0.2, Text = "取消", Font = Theme.fontSemi, TextSize = 15, TextColor3 = Theme.text, AutoButtonColor = false, ZIndex = 101 }, confirmGui)
-corner(noBtn, 10); stroke(noBtn, Color3.fromRGB(255, 255, 255), 0.4, 1)
+-- 警告图标和标题
+local warnIcon = new("TextLabel", { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 20), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "⚠️ 警告", TextSize = 20, TextColor3 = Theme.danger, ZIndex = 101 }, confirmGui)
+local warnText = new("TextLabel", { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 0, 55), BackgroundTransparency = 1, Font = Theme.font, Text = "是否确定退出 SA HUB？", TextSize = 14, TextColor3 = Theme.text, ZIndex = 101 }, confirmGui)
 
-trackConn(closeBtn.MouseButton1Click:Connect(function() confirmGui.Visible = true end))
-trackConn(noBtn.MouseButton1Click:Connect(function() confirmGui.Visible = false end))
+-- 按钮区域
+local yesBtn = new("TextButton", { Size = UDim2.new(0, 110, 0, 40), Position = UDim2.new(0, 20, 0, 95), BackgroundColor3 = Theme.danger, BackgroundTransparency = 0.1, Text = "确认退出", Font = Theme.fontSemi, TextSize = 15, TextColor3 = Color3.fromRGB(255, 255, 255), AutoButtonColor = false, ZIndex = 101 }, confirmGui)
+corner(yesBtn, 10); stroke(yesBtn, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
+
+local noBtn = new("TextButton", { Size = UDim2.new(0, 110, 0, 40), Position = UDim2.new(1, -130, 0, 95), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = 0.2, Text = "取消", Font = Theme.fontSemi, TextSize = 15, TextColor3 = Theme.text, AutoButtonColor = false, ZIndex = 101 }, confirmGui)
+corner(noBtn, 10); stroke(noBtn, Color3.fromRGB(255, 255, 255), 0.4, 1.5)
+
+-- 按钮按压动画
+trackConn(yesBtn.MouseButton1Down:Connect(function() tween(yesBtn, 0.1, { Size = UDim2.new(0, 106, 0, 38), Position = UDim2.new(0, 22, 0, 97) }) end))
+trackConn(yesBtn.MouseButton1Up:Connect(function() tween(yesBtn, 0.15, { Size = UDim2.new(0, 110, 0, 40), Position = UDim2.new(0, 20, 0, 95) }) end))
+
+trackConn(noBtn.MouseButton1Down:Connect(function() tween(noBtn, 0.1, { Size = UDim2.new(0, 106, 0, 38), Position = UDim2.new(1, -128, 0, 97) }) end))
+trackConn(noBtn.MouseButton1Up:Connect(function() tween(noBtn, 0.15, { Size = UDim2.new(0, 110, 0, 40), Position = UDim2.new(1, -130, 0, 95) }) end))
+
+trackConn(closeBtn.MouseButton1Click:Connect(function() 
+    confirmOverlay.Visible = true
+    confirmGui.Visible = true 
+end))
+
+trackConn(noBtn.MouseButton1Click:Connect(function() 
+    confirmOverlay.Visible = false
+    confirmGui.Visible = false 
+end))
 
 --============================================================
 -- 🏝️ 美化版液态灵动岛
 --============================================================
-local island = new("Frame", { Size = UDim2.new(0, 110, 0, 36), Position = UDim2.new(0.5, -55, 0, 15), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, ZIndex = 50 }, gui)
-corner(island, 18); stroke(island, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
+local island = new("Frame", { Size = UDim2.new(0, 120, 0, 40), Position = UDim2.new(0.5, -60, 0, 15), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, ZIndex = 50 }, gui)
+corner(island, 20); stroke(island, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
 
+-- 内部流光高光
 local islandSheen = new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 50 }, island)
-corner(islandSheen, 17)
+corner(islandSheen, 19)
 new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0.00, 0.7), NumberSequenceKeypoint.new(1.00, 1.00) }) }, islandSheen)
 
-new("TextLabel", { Size = UDim2.new(1, -20, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA HUB", TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 51 }, island)
+-- 左侧发光小 SA Logo
+local isTextSA = new("TextLabel", { Size = UDim2.new(0, 24, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA", TextSize = 16, TextColor3 = Theme.accent, ZIndex = 51 }, island)
+new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }) }, isTextSA)
 
+-- 文本
+local isText = new("TextLabel", { Size = UDim2.new(1, -50, 1, 0), Position = UDim2.new(0, 34, 0, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "HUB", TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 51 }, island)
+
+-- 状态呼吸灯
 local islandDot = new("Frame", { Size = UDim2.new(0, 8, 0, 8), Position = UDim2.new(1, -18, 0.5, -4), BackgroundColor3 = Theme.success, BorderSizePixel = 0, ZIndex = 51 }, island)
 corner(islandDot, 4); stroke(islandDot, Color3.fromRGB(255, 255, 255), 0, 1)
 
@@ -628,6 +694,7 @@ trackConn(LP.CharacterAdded:Connect(function(char)
     task.wait(0.8)
     applyWalkSpeed(char); applyJumpPower(char)
     if Fly.enabled and char:FindFirstChild("HumanoidRootPart") then mountFly() end
+    if State.esp then attachESP(char) end
 end))
 if LP.Character then applyWalkSpeed(LP.Character); applyJumpPower(LP.Character) end
 
@@ -636,6 +703,7 @@ local function destroy()
     if noclipConn then noclipConn:Disconnect() end
     if infJumpConn then infJumpConn:Disconnect() end
     if Fly.bv then Fly.bv:Destroy() end
+    for _, p in ipairs(Players:GetPlayers()) do detachESP(p.Character) end
     gui:Destroy()
     if getgenv then getgenv().SA_HUB_LOADED = nil end
 end
