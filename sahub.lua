@@ -363,7 +363,6 @@ local noclipConn, infJumpConn
 local function applyWalkSpeed(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed = State.speed end end
 local function applyJumpPower(char) local hum = char and char:FindFirstChildOfClass("Humanoid"); if hum then hum.UseJumpPower = true; hum.JumpPower = State.jump end end
 
--- ESP 透视
 local espConns = {}
 local function attachESP(char)
     if not char or char:FindFirstChild("SAHUB_ESP") then return end
@@ -592,7 +591,6 @@ makeDraggable(win, dragArea)
 --============================================================
 -- 🚨 美化版退出确认界面
 --============================================================
--- 全屏压暗遮罩，防止误触
 local confirmOverlay = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.6, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 99 }, gui)
 
 local confirmGui = frosted(gui, 16, 0.05)
@@ -601,18 +599,15 @@ confirmGui.Position = UDim2.new(0.5, -150, 0.5, -80)
 confirmGui.Visible = false
 confirmGui.ZIndex = 100
 
--- 警告图标和标题
 local warnIcon = new("TextLabel", { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 20), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "⚠️ 警告", TextSize = 20, TextColor3 = Theme.danger, ZIndex = 101 }, confirmGui)
 local warnText = new("TextLabel", { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 0, 55), BackgroundTransparency = 1, Font = Theme.font, Text = "是否确定退出 SA HUB？", TextSize = 14, TextColor3 = Theme.text, ZIndex = 101 }, confirmGui)
 
--- 按钮区域
 local yesBtn = new("TextButton", { Size = UDim2.new(0, 110, 0, 40), Position = UDim2.new(0, 20, 0, 95), BackgroundColor3 = Theme.danger, BackgroundTransparency = 0.1, Text = "确认退出", Font = Theme.fontSemi, TextSize = 15, TextColor3 = Color3.fromRGB(255, 255, 255), AutoButtonColor = false, ZIndex = 101 }, confirmGui)
 corner(yesBtn, 10); stroke(yesBtn, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
 
 local noBtn = new("TextButton", { Size = UDim2.new(0, 110, 0, 40), Position = UDim2.new(1, -130, 0, 95), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = 0.2, Text = "取消", Font = Theme.fontSemi, TextSize = 15, TextColor3 = Theme.text, AutoButtonColor = false, ZIndex = 101 }, confirmGui)
 corner(noBtn, 10); stroke(noBtn, Color3.fromRGB(255, 255, 255), 0.4, 1.5)
 
--- 按钮按压动画
 trackConn(yesBtn.MouseButton1Down:Connect(function() tween(yesBtn, 0.1, { Size = UDim2.new(0, 106, 0, 38), Position = UDim2.new(0, 22, 0, 97) }) end))
 trackConn(yesBtn.MouseButton1Up:Connect(function() tween(yesBtn, 0.15, { Size = UDim2.new(0, 110, 0, 40), Position = UDim2.new(0, 20, 0, 95) }) end))
 
@@ -630,45 +625,109 @@ trackConn(noBtn.MouseButton1Click:Connect(function()
 end))
 
 --============================================================
--- 🏝️ 美化版液态灵动岛
+-- 🏝️ 最新版液态玻璃悬浮胶囊 (替换了旧灵动岛)
 --============================================================
-local island = new("Frame", { Size = UDim2.new(0, 120, 0, 40), Position = UDim2.new(0.5, -60, 0, 15), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, ZIndex = 50 }, gui)
-corner(island, 20); stroke(island, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
+local CAPSULE_W, CAPSULE_H = 132, 40
+local island = new("Frame", { 
+    Size = UDim2.new(0, CAPSULE_W, 0, CAPSULE_H), 
+    Position = UDim2.new(0.5, -CAPSULE_W / 2, 0, 20), -- 默认屏幕顶部居中
+    BackgroundColor3 = Theme.bg, 
+    BackgroundTransparency = 0.15, 
+    BorderSizePixel = 0, 
+    ClipsDescendants = true,
+    Visible = false, 
+    ZIndex = 50 
+}, gui)
+corner(island, CAPSULE_H / 2)
+stroke(island, Color3.fromRGB(255, 255, 255), 0.3, 1.2)
 
--- 内部流光高光
-local islandSheen = new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 50 }, island)
-corner(islandSheen, 19)
-new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0.00, 0.7), NumberSequenceKeypoint.new(1.00, 1.00) }) }, islandSheen)
+-- 顶部玻璃反光/高光
+local sheen = new("Frame", { 
+    Size = UDim2.new(1, 0, 0.5, 0), 
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255), 
+    BackgroundTransparency = 1, 
+    BorderSizePixel = 0, 
+    ZIndex = 50 
+}, island)
+corner(sheen, CAPSULE_H / 2 - 1)
+new("UIGradient", { 
+    Rotation = 90, 
+    Transparency = NumberSequence.new({ 
+        NumberSequenceKeypoint.new(0.00, 0.85), 
+        NumberSequenceKeypoint.new(1.00, 1.00) 
+    }) 
+}, sheen)
 
--- 左侧发光小 SA Logo
-local isTextSA = new("TextLabel", { Size = UDim2.new(0, 24, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA", TextSize = 16, TextColor3 = Theme.accent, ZIndex = 51 }, island)
-new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }) }, isTextSA)
+-- 左侧 Logo 图标（渐变 SA）
+local logoLabel = new("TextLabel", { 
+    Size = UDim2.new(0, 24, 1, 0), 
+    Position = UDim2.new(0, 10, 0, 0), 
+    BackgroundTransparency = 1, 
+    Font = Theme.fontBold, 
+    Text = "SA", 
+    TextSize = 15, 
+    TextColor3 = Color3.fromRGB(255, 255, 255), 
+    TextXAlignment = Enum.TextXAlignment.Center, 
+    ZIndex = 51 
+}, island)
+new("UIGradient", { 
+    Color = ColorSequence.new({ 
+        ColorSequenceKeypoint.new(0, Theme.accent), 
+        ColorSequenceKeypoint.new(1, Theme.accent2) 
+    }) 
+}, logoLabel)
 
--- 文本
-local isText = new("TextLabel", { Size = UDim2.new(1, -50, 1, 0), Position = UDim2.new(0, 34, 0, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "HUB", TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 51 }, island)
+-- 文字 HUB
+local titleLabel = new("TextLabel", { 
+    Size = UDim2.new(0, 44, 1, 0), 
+    Position = UDim2.new(0, 36, 0, 0), 
+    BackgroundTransparency = 1, 
+    Font = Theme.fontBold, 
+    Text = "HUB", 
+    TextSize = 13, 
+    TextColor3 = Theme.text, 
+    TextXAlignment = Enum.TextXAlignment.Left, 
+    ZIndex = 51 
+}, island)
 
--- 状态呼吸灯
-local islandDot = new("Frame", { Size = UDim2.new(0, 8, 0, 8), Position = UDim2.new(1, -18, 0.5, -4), BackgroundColor3 = Theme.success, BorderSizePixel = 0, ZIndex = 51 }, island)
-corner(islandDot, 4); stroke(islandDot, Color3.fromRGB(255, 255, 255), 0, 1)
+-- 呼吸灯
+local statusDot = new("Frame", { 
+    Size = UDim2.new(0, 8, 0, 8), 
+    Position = UDim2.new(1, -20, 0.5, -4), 
+    BackgroundColor3 = Theme.success, 
+    BorderSizePixel = 0, 
+    ZIndex = 51 
+}, island)
+corner(statusDot, 4)
+stroke(statusDot, Color3.fromRGB(255, 255, 255), 0, 1)
 
 task.spawn(function()
     while gui.Parent do
         pcall(function()
-            tween(islandDot, 1, { BackgroundTransparency = 0.8 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+            tween(statusDot, 1, { BackgroundTransparency = 0.7 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
             task.wait(1)
-            tween(islandDot, 1, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+            tween(statusDot, 1, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
             task.wait(1)
         end)
     end
 end)
 
-local islandDrag = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 52 }, island)
-local isDraggingIsland = false
-local startIslandPos, startIslandMouse, movedDist = nil, nil, 0
+local islandDrag = new("TextButton", { 
+    Size = UDim2.new(1, 0, 1, 0), 
+    BackgroundTransparency = 1, 
+    Text = "", 
+    AutoButtonColor = false, 
+    ZIndex = 52 
+}, island)
+
+local isDraggingIsland, startIslandPos, startIslandMouse, movedDist = false, nil, nil, 0
 
 trackConn(islandDrag.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        isDraggingIsland = true; startIslandPos = island.Position; startIslandMouse = input.Position; movedDist = 0
+        isDraggingIsland = true
+        startIslandPos = island.Position
+        startIslandMouse = input.Position
+        movedDist = 0
     end
 end))
 trackConn(UserInputService.InputChanged:Connect(function(input)
@@ -681,11 +740,17 @@ end))
 trackConn(UserInputService.InputEnded:Connect(function(input)
     if isDraggingIsland and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
         isDraggingIsland = false
-        if movedDist < 10 then island.Visible = false; win.Visible = true end
+        if movedDist < 10 then 
+            island.Visible = false
+            win.Visible = true 
+        end
     end
 end))
 
-trackConn(minBtn.MouseButton1Click:Connect(function() win.Visible = false; island.Visible = true end))
+trackConn(minBtn.MouseButton1Click:Connect(function() 
+    win.Visible = false
+    island.Visible = true 
+end))
 
 --============================================================
 -- 重生与清理
