@@ -14,7 +14,7 @@ end
 
 local GlobalConns = {}
 local function trackConn(c) table.insert(GlobalConns, c) return c end
-local uiToggles = {} -- 用于同步 UI 开关状态
+local uiToggles = {} 
 
 local Theme = {
     bg = Color3.fromRGB(20, 22, 30),
@@ -88,7 +88,7 @@ updateScale()
 if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)) end
 
 --============================================================
--- 📱 手机端飞行控制 UI (精美科技风)
+-- 📱 手机端飞行控制 UI
 --============================================================
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local mobileFlyUI = new("Frame", { 
@@ -110,40 +110,15 @@ end
 updateMobileScale()
 if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateMobileScale)) end
 
--- 生成精美按钮的通用函数
 local function createFlyBtn(parent, text, yPos, color1, color2, callback)
-    local btn = new("TextButton", { 
-        Size = UDim2.new(0, 60, 0, 60), 
-        Position = UDim2.new(0, 0, 0, yPos), 
-        BackgroundColor3 = Theme.bg, 
-        BackgroundTransparency = 0.3, 
-        Text = "", 
-        AutoButtonColor = false,
-        ZIndex = 100
-    }, parent)
-    corner(btn, 30)
-    stroke(btn, Color3.fromRGB(255, 255, 255), 0.5, 1.5) -- 玻璃外边框
-
-    -- 渐变底色 (半透明科技感)
+    local btn = new("TextButton", { Size = UDim2.new(0, 60, 0, 60), Position = UDim2.new(0, 0, 0, yPos), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.3, Text = "", AutoButtonColor = false, ZIndex = 100 }, parent)
+    corner(btn, 30); stroke(btn, Color3.fromRGB(255, 255, 255), 0.5, 1.5)
     local bg = new("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = color1, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 100 }, btn)
     corner(bg, 30)
-    local bgGrad = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, color1), ColorSequenceKeypoint.new(1, color2) }), Rotation = 90 }, bg)
-
-    -- 图标文字
-    local label = new("TextLabel", { 
-        Size = UDim2.new(1, 0, 1, 0), 
-        BackgroundTransparency = 1, 
-        Font = Theme.fontBold, 
-        Text = text, 
-        TextSize = 24, 
-        TextColor3 = Color3.fromRGB(255, 255, 255), 
-        ZIndex = 101 
-    }, btn)
-    
-    -- 图标发光
+    new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, color1), ColorSequenceKeypoint.new(1, color2) }), Rotation = 90 }, bg)
+    local label = new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = text, TextSize = 24, TextColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 101 }, btn)
     local lblStroke = new("UIStroke", { Color = color1, Transparency = 0, Thickness = 2 }, label)
 
-    -- 按压动画
     local isHolding = false
     trackConn(btn.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch then
@@ -161,32 +136,23 @@ local function createFlyBtn(parent, text, yPos, color1, color2, callback)
             if callback then callback(false) end
         end
     end))
-    
-    -- 如果只是点击按钮（例如停止），松开时触发
-    if not callback then
-        trackConn(btn.MouseButton1Click:Connect(function() end)) 
-    end
     return btn
 end
 
--- 停止按钮
 local btnStop = createFlyBtn(mobileFlyUI, "✕", 0, Theme.danger, Color3.fromRGB(150, 20, 30), nil)
-trackConn(btnStop.MouseButton1Click:Connect(function() setFly(false) end))
-
--- 上升按钮
-local mobileUp = false
+local mobileUp, mobileDown = false, false
 createFlyBtn(mobileFlyUI, "▲", 72, Theme.accent, Theme.accent2, function(state) mobileUp = state end)
-
--- 下降按钮
-local mobileDown = false
 createFlyBtn(mobileFlyUI, "▼", 144, Color3.fromRGB(100, 110, 130), Color3.fromRGB(50, 60, 80), function(state) mobileDown = state end)
 
 --============================================================
 -- 主窗口 UI
 --============================================================
+local FINAL_SIZE = UDim2.new(0, Theme.W, 0, Theme.H)
+local FINAL_POS = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
+
 local win = frosted(gui, Theme.RADIUS)
-win.Size = UDim2.new(0, Theme.W, 0, Theme.H)
-win.Position = UDim2.new(0.5, -Theme.W / 2, 0.5, -Theme.H / 2)
+win.Size = FINAL_SIZE
+win.Position = FINAL_POS
 win.ClipsDescendants = false
 
 local ctrlFrame = new("Frame", { Size = UDim2.new(0, 80, 0, 30), Position = UDim2.new(1, -95, 0, 15), BackgroundTransparency = 1, ZIndex = 10 }, win)
@@ -232,34 +198,9 @@ end
 local function createTab(name, display, iconText)
     local btn = new("TextButton", { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 0, tabY), BackgroundColor3 = Theme.bg, BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, sidebar)
     corner(btn, 8)
-    
-    local icon = new("TextLabel", {
-        Name = "TabIcon",
-        Size = UDim2.new(0, 30, 1, 0),
-        Position = UDim2.new(0, 6, 0, 0),
-        BackgroundTransparency = 1,
-        Font = Theme.fontBold,
-        Text = iconText,
-        TextSize = 16,
-        TextColor3 = Theme.subtext,
-        TextStrokeColor3 = Theme.accent,
-        TextStrokeTransparency = 1,
-        TextXAlignment = Enum.TextXAlignment.Center
-    }, btn)
+    local icon = new("TextLabel", { Name = "TabIcon", Size = UDim2.new(0, 30, 1, 0), Position = UDim2.new(0, 6, 0, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = iconText, TextSize = 16, TextColor3 = Theme.subtext, TextStrokeColor3 = Theme.accent, TextStrokeTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center }, btn)
     new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }) }, icon)
-
-    local text = new("TextLabel", {
-        Name = "TabText",
-        Size = UDim2.new(1, -44, 1, 0),
-        Position = UDim2.new(0, 42, 0, 0),
-        BackgroundTransparency = 1,
-        Font = Theme.fontSemi,
-        Text = display,
-        TextSize = 14,
-        TextColor3 = Theme.subtext,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, btn)
-
+    local text = new("TextLabel", { Name = "TabText", Size = UDim2.new(1, -44, 1, 0), Position = UDim2.new(0, 42, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = display, TextSize = 14, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, btn)
     local ind = new("Frame", { Size = UDim2.new(0, 3, 0.55, 0), Position = UDim2.new(0, -4, 0.225, 0), BackgroundColor3 = Theme.accent, BorderSizePixel = 0, Visible = false }, btn)
     corner(ind, 2)
     tabY = tabY + 38 + 6
@@ -276,6 +217,19 @@ local function makeSection(parent, title)
     local row = new("Frame", { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 0, y), BackgroundTransparency = 1 }, parent)
     new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = title, TextSize = 12, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
     parent:SetAttribute("NextY", y + 26 + 6); updateCanvas(parent)
+end
+
+-- 新增：纯文字展示卡片
+local function makeTextPanel(parent, title, iconText, desc)
+    local y = parent:GetAttribute("NextY") or 0
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 80), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.85, 1)
+    
+    new("TextLabel", { Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 14, 0, 10), BackgroundTransparency = 1, Font = Theme.fontBold, Text = iconText, TextSize = 16, TextColor3 = Theme.accent }, row)
+    new("TextLabel", { Size = UDim2.new(1, -60, 0, 30), Position = UDim2.new(0, 44, 0, 10), BackgroundTransparency = 1, Font = Theme.fontBold, Text = title, TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    new("TextLabel", { Size = UDim2.new(1, -28, 0, 30), Position = UDim2.new(0, 14, 0, 40), BackgroundTransparency = 1, Font = Theme.font, Text = desc, TextSize = 12, TextColor3 = Theme.subtext, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    
+    parent:SetAttribute("NextY", y + 80 + 10); updateCanvas(parent)
 end
 
 local function makeToggle(parent, text, default, callback, key)
@@ -299,7 +253,6 @@ local function makeToggle(parent, text, default, callback, key)
     local click = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, row)
     trackConn(click.MouseButton1Click:Connect(function() state = not state; apply(false) end))
     apply(true)
-    
     if key then uiToggles[key] = function(newState, silent) state = newState; apply(silent) end end
     parent:SetAttribute("NextY", y + 42 + 10); updateCanvas(parent)
     return row
@@ -359,7 +312,7 @@ local function makeInfoRow(parent, key, value, accent)
 end
 
 --============================================================
--- 基础功能逻辑 (通用)
+-- 基础功能逻辑
 --============================================================
 local State = { speed = 16, jump = 50, fly = false, noclip = false, infJump = false }
 local Fly = { enabled = false, bv = nil, speed = 50 }
@@ -387,7 +340,6 @@ trackConn(RunService.RenderStepped:Connect(function()
     if not hrp or not Fly.bv or not workspace.CurrentCamera or not hum then return end
     
     local move = Vector3.new()
-    
     if isMobile then
         local md = hum.MoveDirection
         if md.Magnitude > 0 then move = Vector3.new(md.X, 0, md.Z).Unit * Fly.speed end
@@ -400,7 +352,6 @@ trackConn(RunService.RenderStepped:Connect(function()
         if flyKeys.Up then move += Vector3.new(0, 1, 0) end; if flyKeys.Down then move -= Vector3.new(0, 1, 0) end
         if move.Magnitude > 0 then move = move.Unit * Fly.speed end
     end
-    
     Fly.bv.Velocity = move
 end))
 
@@ -444,16 +395,12 @@ end
 --============================================================
 -- 📄 页面组装
 --============================================================
-
--- 1. 关于
 local pageScript = createTab("about", "关于", "[ ! ]")
 local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageScript)
 corner(authorCard, 12); stroke(authorCard, Color3.fromRGB(255, 255, 255), 0.85, 1)
-
 local avatar = new("ImageLabel", { Size = UDim2.new(0, 72, 0, 72), Position = UDim2.new(0, 16, 0.5, -36), BackgroundColor3 = Color3.fromRGB(40, 45, 60), BorderSizePixel = 0, Image = AvatarImageId, ScaleType = Enum.ScaleType.Crop }, authorCard)
 corner(avatar, 36); stroke(avatar, Color3.fromRGB(255, 255, 255), 0.4, 2)
 new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零", TextSize = 32, TextColor3 = Theme.accent, ZIndex = 0 }, avatar)
-
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 20, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
 new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.0.0", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
@@ -465,17 +412,15 @@ makeInfoRow(pageScript, "身份", "SA HUB 核心开发者")
 makeInfoRow(pageScript, "版本", "v1.0.0", Theme.accent)
 makeInfoRow(pageScript, "联系方式", "[待填写]")
 
-makeSection(pageScript, "📁 功能示例 (通用基础脚本)")
-makeToggle(pageScript, "移动加速 (仅展示)", false)
-makeToggle(pageScript, "飞行模式 (仅展示)", false)
-makeToggle(pageScript, "穿墙模式 (仅展示)", false)
-makeToggle(pageScript, "无限跳跃 (仅展示)", false)
+makeSection(pageScript, "📁 功能目录 (通用基础脚本)")
+makeTextPanel(pageScript, "移动与物理", "⚡", "包含自定义行走速度、跳跃高度、飞行模式 (支持手机/电脑) 以及穿墙与无限跳跃。")
+makeTextPanel(pageScript, "视觉增强", "👁️", "提供基础透视、玩家高亮等视觉辅助，可清晰掌握战场动态。")
 
-makeSection(pageScript, "🌐 功能示例 (服务器管理)")
-makeButton(pageScript, "极速切换服务器 (仅展示)")
-makeButton(pageScript, "防20分钟挂机踢出 (仅展示)")
+makeSection(pageScript, "🌐 功能目录 (服务器管理)")
+makeTextPanel(pageScript, "智能换服", "☍", "支持快速重新加入游戏、极速切换服务器，且内置了防自动执行机制，防止新服务器卡死。")
+makeTextPanel(pageScript, "防踢保护", "🛡️", "底层挂机心跳维持，防止长时间无操作被系统踢出局。")
 
--- 2. 基础功能
+
 local pageMain = createTab("main", "基础功能", "[ ⚙ ]")
 makeSection(pageMain, "移动增强")
 makeSlider(pageMain, "行走速度", 16, 200, State.speed, function(v) State.speed = v; applyWalkSpeed(LP.Character) end)
@@ -485,7 +430,6 @@ makeSlider(pageMain, "飞行速度", 10, 100, Fly.speed, function(v) Fly.speed =
 makeToggle(pageMain, "穿墙模式", false, setNoclip)
 makeToggle(pageMain, "无限跳跃", false, setInfJump)
 
--- 3. 服务器操作
 local pageServer = createTab("server", "服务器操作", "[ ☍ ]")
 makeSection(pageServer, "服务器功能")
 makeInfoRow(pageServer, "当前 PlaceId", tostring(game.PlaceId), Theme.accent)
@@ -505,6 +449,48 @@ makeButton(pageServer, "切换服务器 (防自动执行)", function()
 end, true)
 
 switchTab("about")
+
+--============================================================
+-- ✨ 启动动画 (液态玻璃展开)
+--============================================================
+task.spawn(function()
+    pcall(function()
+        local finalTrans = {}
+        for _, d in ipairs(win:GetDescendants()) do
+            if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
+                finalTrans[d] = d.BackgroundTransparency
+            end
+        end
+        finalTrans[win] = 0.45
+
+        win.Size = UDim2.new(0, Theme.W * 0.8, 0, Theme.H * 0.8)
+        win.Position = UDim2.new(0.5, -Theme.W * 0.4, 0.5, -Theme.H * 0.4 + 20)
+        for d in pairs(finalTrans) do
+            if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
+                d.BackgroundTransparency = 1
+            end
+            if d:IsA("TextLabel") or d:IsA("TextButton") then d.TextTransparency = 1 end
+        end
+        
+        task.wait(0.05)
+        
+        local TS = TweenService
+        local info = TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        TS:Create(win, info, { Size = FINAL_SIZE, Position = FINAL_POS }):Play()
+        
+        task.delay(0.2, function()
+            for d, t in pairs(finalTrans) do
+                if d.Parent then
+                    local tInfo = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                    TS:Create(d, tInfo, { BackgroundTransparency = t }):Play()
+                    if d:IsA("TextLabel") or d:IsA("TextButton") then
+                        TS:Create(d, tInfo, { TextTransparency = 0 }):Play()
+                    end
+                end
+            end
+        end)
+    end)
+end)
 
 --============================================================
 -- 拖拽与弹窗
@@ -537,7 +523,6 @@ confirmGui.Visible = false
 confirmGui.ZIndex = 100
 
 new("TextLabel", { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 20), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "是否确定退出 SA HUB？", TextSize = 16, TextColor3 = Theme.text, ZIndex = 101 }, confirmGui)
-
 local yesBtn = new("TextButton", { Size = UDim2.new(0, 100, 0, 36), Position = UDim2.new(0, 20, 0, 80), BackgroundColor3 = Theme.danger, BackgroundTransparency = 0.1, Text = "退出", Font = Theme.fontSemi, TextSize = 15, TextColor3 = Color3.fromRGB(255, 255, 255), AutoButtonColor = false, ZIndex = 101 }, confirmGui)
 corner(yesBtn, 10); stroke(yesBtn, Color3.fromRGB(255, 255, 255), 0.2, 1)
 local noBtn = new("TextButton", { Size = UDim2.new(0, 100, 0, 36), Position = UDim2.new(1, -120, 0, 80), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = 0.2, Text = "取消", Font = Theme.fontSemi, TextSize = 15, TextColor3 = Theme.text, AutoButtonColor = false, ZIndex = 101 }, confirmGui)
@@ -546,11 +531,33 @@ corner(noBtn, 10); stroke(noBtn, Color3.fromRGB(255, 255, 255), 0.4, 1)
 trackConn(closeBtn.MouseButton1Click:Connect(function() confirmGui.Visible = true end))
 trackConn(noBtn.MouseButton1Click:Connect(function() confirmGui.Visible = false end))
 
-local island = new("Frame", { Size = UDim2.new(0, 100, 0, 32), Position = UDim2.new(0.5, -50, 0, 10), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, ZIndex = 50 }, gui)
-corner(island, 16); stroke(island, Theme.accent, 0.2, 1.5)
-new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA HUB", TextSize = 14, TextColor3 = Theme.text, ZIndex = 51 }, island)
-local islandDrag = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 52 }, island)
+--============================================================
+-- 🏝️ 美化版液态灵动岛
+--============================================================
+local island = new("Frame", { Size = UDim2.new(0, 110, 0, 36), Position = UDim2.new(0.5, -55, 0, 15), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, ZIndex = 50 }, gui)
+corner(island, 18); stroke(island, Color3.fromRGB(255, 255, 255), 0.3, 1.5)
 
+local islandSheen = new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 50 }, island)
+corner(islandSheen, 17)
+new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0.00, 0.7), NumberSequenceKeypoint.new(1.00, 1.00) }) }, islandSheen)
+
+new("TextLabel", { Size = UDim2.new(1, -20, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA HUB", TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 51 }, island)
+
+local islandDot = new("Frame", { Size = UDim2.new(0, 8, 0, 8), Position = UDim2.new(1, -18, 0.5, -4), BackgroundColor3 = Theme.success, BorderSizePixel = 0, ZIndex = 51 }, island)
+corner(islandDot, 4); stroke(islandDot, Color3.fromRGB(255, 255, 255), 0, 1)
+
+task.spawn(function()
+    while gui.Parent do
+        pcall(function()
+            tween(islandDot, 1, { BackgroundTransparency = 0.8 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+            task.wait(1)
+            tween(islandDot, 1, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+            task.wait(1)
+        end)
+    end
+end)
+
+local islandDrag = new("TextButton", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 52 }, island)
 local isDraggingIsland = false
 local startIslandPos, startIslandMouse, movedDist = nil, nil, 0
 
@@ -572,6 +579,7 @@ trackConn(UserInputService.InputEnded:Connect(function(input)
         if movedDist < 10 then island.Visible = false; win.Visible = true end
     end
 end))
+
 trackConn(minBtn.MouseButton1Click:Connect(function() win.Visible = false; island.Visible = true end))
 
 --============================================================
