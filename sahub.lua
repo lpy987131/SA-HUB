@@ -17,17 +17,17 @@ local function trackConn(c) table.insert(GlobalConns, c) return c end
 local uiToggles = {} 
 
 local Theme = {
-    bg = Color3.fromRGB(20, 22, 30),
-    bgTrans = 0.45,
+    bg = Color3.fromRGB(16, 18, 26),
+    bgTrans = 0.35,
     itemBg = Color3.fromRGB(255, 255, 255),
-    itemTrans = 0.88,
+    itemTrans = 0.92,
     text = Color3.fromRGB(255, 255, 255),
-    subtext = Color3.fromRGB(170, 180, 200),
+    subtext = Color3.fromRGB(150, 160, 180),
     accent = Color3.fromRGB(0, 150, 255),
-    accent2 = Color3.fromRGB(150, 80, 255),
+    accent2 = Color3.fromRGB(160, 100, 255),
     danger = Color3.fromRGB(255, 69, 58),
     success = Color3.fromRGB(50, 255, 150),
-    W = 692, H = 480, SIDEBAR_W = 184, RADIUS = 16,
+    W = 692, H = 480, SIDEBAR_W = 184, RADIUS = 14,
     fontBold = Enum.Font.SourceSansBold,
     fontSemi = Enum.Font.SourceSansSemibold,
     font = Enum.Font.SourceSans,
@@ -52,10 +52,22 @@ end
 local function frosted(parent, radius, transparency)
     local f = new("Frame", { BackgroundColor3 = Theme.bg, BackgroundTransparency = transparency or Theme.bgTrans, BorderSizePixel = 0 }, parent)
     corner(f, radius or Theme.RADIUS)
-    stroke(f, Color3.fromRGB(255, 255, 255), 0.5, 1.5)
-    local sheen = new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 1, BorderSizePixel = 0 }, f)
+    stroke(f, Color3.fromRGB(255, 255, 255), 0.4, 1.5)
+    
+    local sheen = new("Frame", { Size = UDim2.new(1, 0, 0.4, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 1, BorderSizePixel = 0 }, f)
     corner(sheen, (radius or Theme.RADIUS) - 1)
-    new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0.00, 0.85), NumberSequenceKeypoint.new(1.00, 1.00) }) }, sheen)
+    new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0.00, 0.9), NumberSequenceKeypoint.new(1.00, 1.00) }) }, sheen)
+    
+    local strokeGrad = new("UIGradient", { Rotation = 90 }, stroke(f, Color3.fromRGB(255, 255, 255), 0.2, 1))
+    strokeGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(200, 220, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
+    })
+    strokeGrad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.2),
+        NumberSequenceKeypoint.new(1, 0.7)
+    })
     return f
 end
 
@@ -88,11 +100,11 @@ updateScale()
 if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)) end
 
 --============================================================
--- 📱 手机端飞行控制 UI
+-- 📱 手机端飞行控制 (仅保留上升/下降)
 --============================================================
 local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local mobileFlyUI = new("Frame", { 
-    Size = UDim2.new(0, 60, 0, 204), 
+    Size = UDim2.new(0, 60, 0, 132), -- 高度调整为 2 个按钮
     Position = UDim2.new(1, -80, 0.5, 0), 
     AnchorPoint = Vector2.new(1, 0.5), 
     BackgroundTransparency = 1, 
@@ -111,38 +123,40 @@ updateMobileScale()
 if workspace.CurrentCamera then trackConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateMobileScale)) end
 
 local function createFlyBtn(parent, text, yPos, color1, color2, callback)
-    local btn = new("TextButton", { Size = UDim2.new(0, 60, 0, 60), Position = UDim2.new(0, 0, 0, yPos), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.3, Text = "", AutoButtonColor = false, ZIndex = 100 }, parent)
-    corner(btn, 30); stroke(btn, Color3.fromRGB(255, 255, 255), 0.5, 1.5)
-    local bg = new("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = color1, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 100 }, btn)
+    local btn = new("TextButton", { Size = UDim2.new(0, 60, 0, 60), Position = UDim2.new(0, 0, 0, yPos), BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.2, Text = "", AutoButtonColor = false, ZIndex = 100 }, parent)
+    corner(btn, 30)
+    stroke(btn, Color3.fromRGB(255, 255, 255), 0.4, 2)
+    
+    local bg = new("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = color1, BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 100 }, btn)
     corner(bg, 30)
     new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, color1), ColorSequenceKeypoint.new(1, color2) }), Rotation = 90 }, bg)
-    local label = new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = text, TextSize = 24, TextColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 101 }, btn)
-    local lblStroke = new("UIStroke", { Color = color1, Transparency = 0, Thickness = 2 }, label)
+    
+    local shadow = new("Frame", { Size = UDim2.new(0.8, 0, 0.2, 0), Position = UDim2.new(0.1, 0, 0.7, 0), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 101 }, btn)
+    corner(shadow, 15)
 
-    local isHolding = false
+    local label = new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = text, TextSize = 24, TextColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 102 }, btn)
+    local lblStroke = new("UIStroke", { Color = Color3.fromRGB(0, 0, 0), Transparency = 0.5, Thickness = 1.5 }, label)
+
     trackConn(btn.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch then
-            isHolding = true
-            tween(btn, 0.1, { Size = UDim2.new(0, 52, 0, 52), Position = UDim2.new(0, 4, 0, yPos + 4) })
+            tween(btn, 0.1, { Size = UDim2.new(0, 54, 0, 54), Position = UDim2.new(0, 3, 0, yPos + 3) })
             tween(label, 0.1, { TextSize = 20 })
             if callback then callback(true) end
         end
     end))
     trackConn(btn.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch then
-            isHolding = false
-            tween(btn, 0.15, { Size = UDim2.new(0, 60, 0, 60), Position = UDim2.new(0, 0, 0, yPos) })
-            tween(label, 0.15, { TextSize = 24 })
+            tween(btn, 0.2, { Size = UDim2.new(0, 60, 0, 60), Position = UDim2.new(0, 0, 0, yPos) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+            tween(label, 0.2, { TextSize = 24 })
             if callback then callback(false) end
         end
     end))
     return btn
 end
 
-local btnStop = createFlyBtn(mobileFlyUI, "✕", 0, Theme.danger, Color3.fromRGB(150, 20, 30), nil)
 local mobileUp, mobileDown = false, false
-createFlyBtn(mobileFlyUI, "▲", 72, Theme.accent, Theme.accent2, function(state) mobileUp = state end)
-createFlyBtn(mobileFlyUI, "▼", 144, Color3.fromRGB(100, 110, 130), Color3.fromRGB(50, 60, 80), function(state) mobileDown = state end)
+createFlyBtn(mobileFlyUI, "▲", 0, Theme.accent, Theme.accent2, function(state) mobileUp = state end)
+createFlyBtn(mobileFlyUI, "▼", 72, Color3.fromRGB(100, 110, 130), Color3.fromRGB(50, 60, 80), function(state) mobileDown = state end)
 
 --============================================================
 -- 主窗口 UI
@@ -157,13 +171,13 @@ win.ClipsDescendants = false
 
 local ctrlFrame = new("Frame", { Size = UDim2.new(0, 80, 0, 30), Position = UDim2.new(1, -95, 0, 15), BackgroundTransparency = 1, ZIndex = 10 }, win)
 local minBtn = new("TextButton", { Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0.85, Text = "－", Font = Theme.fontBold, TextSize = 18, TextColor3 = Theme.text, AutoButtonColor = false }, ctrlFrame)
-corner(minBtn, 15); stroke(minBtn, Color3.fromRGB(255, 255, 255), 0.5, 1)
+corner(minBtn, 15); stroke(minBtn, Color3.fromRGB(255, 255, 255), 0.4, 1)
 
 local closeBtn = new("TextButton", { Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 42, 0, 0), BackgroundColor3 = Theme.danger, BackgroundTransparency = 0.2, Text = "×", Font = Theme.fontBold, TextSize = 22, TextColor3 = Color3.fromRGB(255, 255, 255), AutoButtonColor = false }, ctrlFrame)
-corner(closeBtn, 15); stroke(closeBtn, Color3.fromRGB(255, 255, 255), 0.4, 1)
+corner(closeBtn, 15); stroke(closeBtn, Color3.fromRGB(255, 255, 255), 0.3, 1)
 
-local sidebar = new("Frame", { Size = UDim2.new(0, Theme.SIDEBAR_W, 1, -24), Position = UDim2.new(0, 12, 0, 12), BackgroundColor3 = Theme.bg, BackgroundTransparency = Theme.bgTrans + 0.05, BorderSizePixel = 0 }, win)
-corner(sidebar, 12); stroke(sidebar, Color3.fromRGB(255, 255, 255), 0.6, 1)
+local sidebar = new("Frame", { Size = UDim2.new(0, Theme.SIDEBAR_W, 1, -24), Position = UDim2.new(0, 12, 0, 12), BackgroundColor3 = Theme.bg, BackgroundTransparency = Theme.bgTrans + 0.1, BorderSizePixel = 0 }, win)
+corner(sidebar, 12); stroke(sidebar, Color3.fromRGB(255, 255, 255), 0.5, 1)
 
 local logoFrame = new("Frame", { Size = UDim2.new(0, 140, 0, 80), Position = UDim2.new(0.5, -70, 0, 5), BackgroundTransparency = 1 }, sidebar)
 local saText = new("TextLabel", { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, 5), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "SA", TextSize = 42, TextColor3 = Color3.fromRGB(255, 255, 255) }, logoFrame)
@@ -171,40 +185,46 @@ new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, The
 new("TextLabel", { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 0, 45), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "HUB", TextSize = 22, TextColor3 = Theme.text }, logoFrame)
 new("TextLabel", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 0, 86), BackgroundTransparency = 1, Font = Theme.font, Text = "作者：零屿", TextSize = 12, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Center }, sidebar)
 
-local content = new("Frame", { Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24), Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12), BackgroundColor3 = Theme.bg, BackgroundTransparency = Theme.bgTrans + 0.05, BorderSizePixel = 0, ClipsDescendants = true }, win)
-corner(content, 12); stroke(content, Color3.fromRGB(255, 255, 255), 0.6, 1)
+local content = new("Frame", { Size = UDim2.new(1, -Theme.SIDEBAR_W - 36, 1, -24), Position = UDim2.new(0, Theme.SIDEBAR_W + 24, 0, 12), BackgroundColor3 = Theme.bg, BackgroundTransparency = Theme.bgTrans + 0.1, BorderSizePixel = 0, ClipsDescendants = true }, win)
+corner(content, 12); stroke(content, Color3.fromRGB(255, 255, 255), 0.5, 1)
 
 local tabs = {}
-local tabY = 115
+local tabY = 110
 local function switchTab(name)
     for n, t in pairs(tabs) do
-        t.page.Visible = (n == name)
+        local isActive = (n == name)
+        t.page.Visible = isActive
         if t.button then
-            local isActive = (n == name)
-            t.button.BackgroundTransparency = isActive and 0.8 or 1
+            tween(t.button, 0.2, { BackgroundTransparency = isActive and 0.85 or 1 })
             if t.button:FindFirstChild("TabText") then
-                t.button.TabText.TextColor3 = isActive and Theme.text or Theme.subtext
+                tween(t.button.TabText, 0.2, { TextColor3 = isActive and Theme.text or Theme.subtext })
             end
             if t.button:FindFirstChild("TabIcon") then
                 local icon = t.button.TabIcon
-                icon.TextColor3 = isActive and Color3.fromRGB(255, 255, 255) or Theme.subtext
-                icon.TextStrokeTransparency = isActive and 0 or 1
+                tween(icon, 0.2, { TextColor3 = isActive and Color3.fromRGB(255, 255, 255) or Theme.subtext, TextStrokeTransparency = isActive and 0 or 1 })
             end
-            if t.indicator then t.indicator.Visible = isActive end
+            if t.indicator then 
+                tween(t.indicator, 0.2, { Size = isActive and UDim2.new(0, 4, 0.4, 0) or UDim2.new(0, 0, 0, 0), Visible = isActive })
+            end
         end
     end
 end
 
 local function createTab(name, display, iconText)
-    local btn = new("TextButton", { Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 0, tabY), BackgroundColor3 = Theme.bg, BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, sidebar)
+    local btn = new("TextButton", { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.new(0, 8, 0, tabY), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, sidebar)
     corner(btn, 8)
+    
     local icon = new("TextLabel", { Name = "TabIcon", Size = UDim2.new(0, 30, 1, 0), Position = UDim2.new(0, 6, 0, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = iconText, TextSize = 16, TextColor3 = Theme.subtext, TextStrokeColor3 = Theme.accent, TextStrokeTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center }, btn)
     new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }) }, icon)
+    
     local text = new("TextLabel", { Name = "TabText", Size = UDim2.new(1, -44, 1, 0), Position = UDim2.new(0, 42, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = display, TextSize = 14, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, btn)
-    local ind = new("Frame", { Size = UDim2.new(0, 3, 0.55, 0), Position = UDim2.new(0, -4, 0.225, 0), BackgroundColor3 = Theme.accent, BorderSizePixel = 0, Visible = false }, btn)
+    
+    local ind = new("Frame", { Size = UDim2.new(0, 0, 0, 0), Position = UDim2.new(0, -6, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme.accent, BorderSizePixel = 0, Visible = false }, btn)
     corner(ind, 2)
-    tabY = tabY + 38 + 6
-    local page = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -24), Position = UDim2.new(0, 12, 0, 12), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Theme.accent, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false }, content)
+    new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }), Rotation = 90 }, ind)
+
+    tabY = tabY + 40 + 4
+    local page = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -24), Position = UDim2.new(0, 12, 0, 12), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.accent, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false }, content)
     tabs[name] = { button = btn, page = page, indicator = ind }
     trackConn(btn.MouseButton1Click:Connect(function() switchTab(name) end))
     page:SetAttribute("NextY", 0)
@@ -219,34 +239,43 @@ local function makeSection(parent, title)
     parent:SetAttribute("NextY", y + 26 + 6); updateCanvas(parent)
 end
 
--- 新增：纯文字展示卡片
 local function makeTextPanel(parent, title, iconText, desc)
     local y = parent:GetAttribute("NextY") or 0
-    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 80), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 82), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
     corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.85, 1)
     
-    new("TextLabel", { Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 14, 0, 10), BackgroundTransparency = 1, Font = Theme.fontBold, Text = iconText, TextSize = 16, TextColor3 = Theme.accent }, row)
-    new("TextLabel", { Size = UDim2.new(1, -60, 0, 30), Position = UDim2.new(0, 44, 0, 10), BackgroundTransparency = 1, Font = Theme.fontBold, Text = title, TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, row)
-    new("TextLabel", { Size = UDim2.new(1, -28, 0, 30), Position = UDim2.new(0, 14, 0, 40), BackgroundTransparency = 1, Font = Theme.font, Text = desc, TextSize = 12, TextColor3 = Theme.subtext, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    local accentBar = new("Frame", { Size = UDim2.new(0, 4, 0.6, 0), Position = UDim2.new(0, 0, 0.2, 0), BackgroundColor3 = Theme.accent, BorderSizePixel = 0 }, row)
+    corner(accentBar, 2)
+    new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }), Rotation = 90 }, accentBar)
     
-    parent:SetAttribute("NextY", y + 80 + 10); updateCanvas(parent)
+    new("TextLabel", { Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 14, 0, 12), BackgroundTransparency = 1, Font = Theme.fontBold, Text = iconText, TextSize = 18, TextColor3 = Theme.accent }, row)
+    new("TextLabel", { Size = UDim2.new(1, -60, 0, 30), Position = UDim2.new(0, 44, 0, 12), BackgroundTransparency = 1, Font = Theme.fontBold, Text = title, TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    new("TextLabel", { Size = UDim2.new(1, -60, 0, 30), Position = UDim2.new(0, 44, 0, 40), BackgroundTransparency = 1, Font = Theme.font, Text = desc, TextSize = 12, TextColor3 = Theme.subtext, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    
+    parent:SetAttribute("NextY", y + 82 + 10); updateCanvas(parent)
 end
 
 local function makeToggle(parent, text, default, callback, key)
     local y = parent:GetAttribute("NextY") or 0
-    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 42), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 46), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
     corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.85, 1)
     new("TextLabel", { Size = UDim2.new(1, -70, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = text, TextSize = 14, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, row)
-    local track = new("Frame", { Size = UDim2.new(0, 42, 0, 22), Position = UDim2.new(1, -56, 0.5, -11), BackgroundColor3 = Color3.fromRGB(80, 85, 100), BackgroundTransparency = 0.2, BorderSizePixel = 0 }, row)
-    corner(track, 11); stroke(track, Color3.fromRGB(255, 255, 255), 0.5, 1)
-    local knob = new("Frame", { Size = UDim2.new(0, 18, 0, 18), Position = UDim2.new(0, 2, 0.5, -9), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0, BorderSizePixel = 0 }, track)
-    corner(knob, 9); stroke(knob, Color3.fromRGB(0, 0, 0), 0.8, 1)
+    
+    local track = new("Frame", { Size = UDim2.new(0, 46, 0, 24), Position = UDim2.new(1, -60, 0.5, -12), BackgroundColor3 = Color3.fromRGB(80, 85, 100), BackgroundTransparency = 0.2, BorderSizePixel = 0 }, row)
+    corner(track, 12); stroke(track, Color3.fromRGB(255, 255, 255), 0.4, 1)
+    
+    local knob = new("Frame", { Size = UDim2.new(0, 20, 0, 20), Position = UDim2.new(0, 2, 0.5, -10), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0 }, track)
+    corner(knob, 10); stroke(knob, Color3.fromRGB(0, 0, 0), 0.8, 1)
+    new("Frame", { Size = UDim2.new(0.8, 0, 0.3, 0), Position = UDim2.new(0.1, 0, 0.6, 0), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.7, BorderSizePixel = 0 }, knob)
+    
     local state = default or false
     local function apply(silent)
         if state then
-            tween(track, 0.18, { BackgroundColor3 = Theme.accent, BackgroundTransparency = 0.1 }); tween(knob, 0.18, { Position = UDim2.new(1, -20, 0.5, -9) })
+            tween(track, 0.2, { BackgroundColor3 = Theme.accent, BackgroundTransparency = 0.2 })
+            tween(knob, 0.2, { Position = UDim2.new(1, -22, 0.5, -10) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
         else
-            tween(track, 0.18, { BackgroundColor3 = Color3.fromRGB(80, 85, 100), BackgroundTransparency = 0.2 }); tween(knob, 0.18, { Position = UDim2.new(0, 2, 0.5, -9) })
+            tween(track, 0.2, { BackgroundColor3 = Color3.fromRGB(80, 85, 100), BackgroundTransparency = 0.2 })
+            tween(knob, 0.2, { Position = UDim2.new(0, 2, 0.5, -10) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
         end
         if not silent and callback then task.spawn(callback, state) end
     end
@@ -254,30 +283,34 @@ local function makeToggle(parent, text, default, callback, key)
     trackConn(click.MouseButton1Click:Connect(function() state = not state; apply(false) end))
     apply(true)
     if key then uiToggles[key] = function(newState, silent) state = newState; apply(silent) end end
-    parent:SetAttribute("NextY", y + 42 + 10); updateCanvas(parent)
-    return row
+    parent:SetAttribute("NextY", y + 46 + 10); updateCanvas(parent)
 end
 
 local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
     local y = parent:GetAttribute("NextY") or 0
-    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 52), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
     corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.85, 1)
-    new("TextLabel", { Size = UDim2.new(1, -130, 0, 18), Position = UDim2.new(0, 14, 0, 8), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = text, TextSize = 13, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, row)
-    local valLabel = new("TextLabel", { Size = UDim2.new(0, 100, 0, 18), Position = UDim2.new(1, -114, 0, 8), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = tostring(defVal), TextSize = 13, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Right }, row)
-    local track = new("Frame", { Size = UDim2.new(1, -28, 0, 8), Position = UDim2.new(0, 14, 0, 34), BackgroundColor3 = Color3.fromRGB(80, 85, 100), BackgroundTransparency = 0.2, BorderSizePixel = 0 }, row)
-    corner(track, 4); stroke(track, Color3.fromRGB(255, 255, 255), 0.6, 1)
+    
+    new("TextLabel", { Size = UDim2.new(1, -130, 0, 18), Position = UDim2.new(0, 14, 0, 10), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = text, TextSize = 13, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    local valLabel = new("TextLabel", { Size = UDim2.new(0, 100, 0, 18), Position = UDim2.new(1, -114, 0, 10), BackgroundTransparency = 1, Font = Theme.fontBold, Text = tostring(defVal), TextSize = 14, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Right }, row)
+    
+    local track = new("Frame", { Size = UDim2.new(1, -28, 0, 8), Position = UDim2.new(0, 14, 0, 38), BackgroundColor3 = Color3.fromRGB(50, 55, 70), BorderSizePixel = 0 }, row)
+    corner(track, 4); stroke(track, Color3.fromRGB(255, 255, 255), 0.8, 1)
+    
     local ratio0 = math.clamp((defVal - minVal) / (maxVal - minVal), 0, 1)
-    local fill = new("Frame", { Size = UDim2.new(ratio0, 0, 1, 0), BackgroundColor3 = Theme.accent, BackgroundTransparency = 0.1, BorderSizePixel = 0 }, track)
+    local fill = new("Frame", { Size = UDim2.new(ratio0, 0, 1, 0), BackgroundColor3 = Theme.accent, BorderSizePixel = 0 }, track)
     corner(fill, 4); new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }) }, fill)
-    local knob = new("Frame", { Size = UDim2.new(0, 18, 0, 18), Position = UDim2.new(ratio0, -9, 0.5, -9), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 2 }, track)
-    corner(knob, 9); stroke(knob, Theme.accent, 0, 2)
+    
+    local knob = new("Frame", { Size = UDim2.new(0, 20, 0, 20), Position = UDim2.new(ratio0, -10, 0.5, -10), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0, ZIndex = 2 }, track)
+    corner(knob, 10); stroke(knob, Theme.accent, 0, 2)
+    
     local function setRatio(r, fire)
         r = math.clamp(r, 0, 1); local v = minVal + (maxVal - minVal) * r
-        fill.Size = UDim2.new(r, 0, 1, 0); knob.Position = UDim2.new(r, -9, 0.5, -9); valLabel.Text = string.format("%.1f", v)
+        fill.Size = UDim2.new(r, 0, 1, 0); knob.Position = UDim2.new(r, -10, 0.5, -10); valLabel.Text = string.format("%.1f", v)
         if fire and callback then task.spawn(callback, v) end
     end
     local dragging = false
-    local hit = new("TextButton", { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 0, 28), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, row)
+    local hit = new("TextButton", { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 0, 30), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, row)
     trackConn(hit.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true; local m = UserInputService:GetMouseLocation(); setRatio((m.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), true)
@@ -289,26 +322,34 @@ local function makeSlider(parent, text, minVal, maxVal, defVal, callback)
         end
     end))
     trackConn(UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end end))
-    setRatio(ratio0, false); parent:SetAttribute("NextY", y + 52 + 10); updateCanvas(parent)
+    setRatio(ratio0, false); parent:SetAttribute("NextY", y + 56 + 10); updateCanvas(parent)
 end
 
 local function makeButton(parent, text, callback, danger)
     local y = parent:GetAttribute("NextY") or 0
-    local row = new("TextButton", { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = danger and Theme.danger or Theme.itemBg, BackgroundTransparency = danger and 0.2 or Theme.itemTrans, BorderSizePixel = 0, Font = Theme.fontSemi, Text = text, TextSize = 14, TextColor3 = danger and Color3.fromRGB(255, 255, 255) or Theme.text, AutoButtonColor = false }, parent)
+    local row = new("TextButton", { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = danger and Theme.danger or Theme.itemBg, BackgroundTransparency = danger and 0.2 or Theme.itemTrans, BorderSizePixel = 0, Font = Theme.fontSemi, Text = text, TextSize = 14, TextColor3 = danger and Color3.fromRGB(255, 255, 255) or Theme.text, AutoButtonColor = false }, parent)
     corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), danger and 0.4 or 0.85, 1)
-    trackConn(row.MouseEnter:Connect(function() tween(row, 0.12, { BackgroundTransparency = danger and 0.1 or 0.75 }) end))
+    
+    trackConn(row.MouseEnter:Connect(function() tween(row, 0.12, { BackgroundTransparency = danger and 0.1 or 0.8 }) end))
     trackConn(row.MouseLeave:Connect(function() tween(row, 0.12, { BackgroundTransparency = danger and 0.2 or Theme.itemTrans }) end))
-    trackConn(row.MouseButton1Click:Connect(function() local ok, err = pcall(callback); if not ok then warn(err) end end))
-    parent:SetAttribute("NextY", y + 40 + 10); updateCanvas(parent)
+    
+    trackConn(row.MouseButton1Down:Connect(function() tween(row, 0.1, { Size = UDim2.new(0.98, 0, 0, 44), Position = UDim2.new(0.01, 0, 0, y + 2) }) end))
+    trackConn(row.MouseButton1Up:Connect(function() tween(row, 0.15, { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0, 0, 0, y) }) end))
+    
+    trackConn(row.MouseButton1Click:Connect(function() 
+        local ok, err = pcall(callback)
+        if not ok then warn(err) end 
+    end))
+    parent:SetAttribute("NextY", y + 44 + 10); updateCanvas(parent)
 end
 
 local function makeInfoRow(parent, key, value, accent)
     local y = parent:GetAttribute("NextY") or 0
-    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 38), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
+    local row = new("Frame", { Size = UDim2.new(1, 0, 0, 42), Position = UDim2.new(0, 0, 0, y), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, parent)
     corner(row, 10); stroke(row, Color3.fromRGB(255, 255, 255), 0.85, 1)
-    new("TextLabel", { Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = key, TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
-    new("TextLabel", { Size = UDim2.new(0.58, -14, 1, 0), Position = UDim2.new(0.42, 0, 0, 0), BackgroundTransparency = 1, Font = accent and Theme.fontBold or Theme.fontSemi, Text = value, TextSize = 13, TextColor3 = accent or Theme.text, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd }, row)
-    parent:SetAttribute("NextY", y + 38 + 10); updateCanvas(parent)
+    new("TextLabel", { Size = UDim2.new(0.35, 0, 1, 0), Position = UDim2.new(0, 14, 0, 0), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = key, TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, row)
+    new("TextLabel", { Size = UDim2.new(0.65, -14, 1, 0), Position = UDim2.new(0.35, 0, 0, 0), BackgroundTransparency = 1, Font = accent and Theme.fontBold or Theme.fontSemi, Text = value, TextSize = 13, TextColor3 = accent or Theme.text, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd }, row)
+    parent:SetAttribute("NextY", y + 42 + 10); updateCanvas(parent)
 end
 
 --============================================================
@@ -397,20 +438,18 @@ end
 --============================================================
 local pageScript = createTab("about", "关于", "[ ! ]")
 local authorCard = new("Frame", { Size = UDim2.new(1, 0, 0, 120), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Theme.itemBg, BackgroundTransparency = Theme.itemTrans, BorderSizePixel = 0 }, pageScript)
-corner(authorCard, 12); stroke(authorCard, Color3.fromRGB(255, 255, 255), 0.85, 1)
+corner(authorCard, 12)
+local authStroke = stroke(authorCard, Theme.accent, 0.2, 2)
+new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.accent), ColorSequenceKeypoint.new(1, Theme.accent2) }) }, authStroke)
+
 local avatar = new("ImageLabel", { Size = UDim2.new(0, 72, 0, 72), Position = UDim2.new(0, 16, 0.5, -36), BackgroundColor3 = Color3.fromRGB(40, 45, 60), BorderSizePixel = 0, Image = AvatarImageId, ScaleType = Enum.ScaleType.Crop }, authorCard)
 corner(avatar, 36); stroke(avatar, Color3.fromRGB(255, 255, 255), 0.4, 2)
 new("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零", TextSize = 32, TextColor3 = Theme.accent, ZIndex = 0 }, avatar)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 20, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 56), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 78), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.0.0", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
-pageScript:SetAttribute("NextY", 130)
 
-makeSection(pageScript, "作者详细列表")
-makeInfoRow(pageScript, "昵称", "零屿", Theme.accent)
-makeInfoRow(pageScript, "身份", "SA HUB 核心开发者")
-makeInfoRow(pageScript, "版本", "v1.0.0", Theme.accent)
-makeInfoRow(pageScript, "联系方式", "[待填写]")
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 26), Position = UDim2.new(0, 104, 0, 28), BackgroundTransparency = 1, Font = Theme.fontBold, Text = "零屿", TextSize = 22, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 104, 0, 58), BackgroundTransparency = 1, Font = Theme.font, Text = "SA HUB 核心开发者", TextSize = 13, TextColor3 = Theme.subtext, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+new("TextLabel", { Size = UDim2.new(1, -110, 0, 18), Position = UDim2.new(0, 104, 0, 80), BackgroundTransparency = 1, Font = Theme.fontSemi, Text = "版本 v1.0.0", TextSize = 12, TextColor3 = Theme.accent, TextXAlignment = Enum.TextXAlignment.Left }, authorCard)
+pageScript:SetAttribute("NextY", 130)
 
 makeSection(pageScript, "📁 功能目录 (通用基础脚本)")
 makeTextPanel(pageScript, "移动与物理", "⚡", "包含自定义行走速度、跳跃高度、飞行模式 (支持手机/电脑) 以及穿墙与无限跳跃。")
@@ -451,7 +490,7 @@ end, true)
 switchTab("about")
 
 --============================================================
--- ✨ 启动动画 (液态玻璃展开)
+-- ✨ 启动动画
 --============================================================
 task.spawn(function()
     pcall(function()
@@ -461,7 +500,7 @@ task.spawn(function()
                 finalTrans[d] = d.BackgroundTransparency
             end
         end
-        finalTrans[win] = 0.45
+        finalTrans[win] = 0.35
 
         win.Size = UDim2.new(0, Theme.W * 0.8, 0, Theme.H * 0.8)
         win.Position = UDim2.new(0.5, -Theme.W * 0.4, 0.5, -Theme.H * 0.4 + 20)
